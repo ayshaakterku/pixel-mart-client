@@ -1,0 +1,356 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, Upload, UserPlus } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { clearTokenCache, getMyProfile } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
+import { loginHref, safeNextPath } from "@/lib/auth-utils";
+import { roleDashboardPath } from "@/lib/site";
+import { uploadImageFile } from "@/lib/uploads";
+
+const registerSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Name must be at least 2 characters")
+      .max(60, "Name must be at most 60 characters"),
+    email: z.email("Enter a valid email address"),
+    image: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value === "" || /^https?:\/\/\S+$/i.test(value),
+        "Enter a valid image URL (http or https)",
+      ),
+    password: z
+      .string()
+      .min(6, "Password must be at least 6 characters")
+      .regex(/[A-Z]/, "Include at least one uppercase letter")
+      .regex(/[a-z]/, "Include at least one lowercase letter"),
+    confirmPassword: z.string().min(1, "Confirm your password"),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+
+type RegisterValues = z.infer<typeof registerSchema>;
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.56-5.17 3.56-8.86Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.96-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.09A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.79.14-1.57.38-2.29V6.62H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l4-3.09Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.76c1.76 0 3.34.6 4.58 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l4 3.09C6.23 6.87 8.88 4.76 12 4.76Z"
+      />
+    </svg>
+  );
+}
+
+export function RegisterForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const next = safeNextPath(searchParams.get("next"));
+  const [formError, setFormError] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<RegisterValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: { name: "", email: "", image: "", password: "", confirmPassword: "" },
+  });
+
+  const imageUrl = useWatch({ control, name: "image" }) ?? "";
+  const nameValue = useWatch({ control, name: "name" }) ?? "";
+  const showPreview = /^https?:\/\/\S+$/i.test(imageUrl.trim());
+
+  const onSubmit = handleSubmit(async (values) => {
+    setFormError(null);
+    const { error } = await authClient.signUp.email({
+      name: values.name.trim(),
+      email: values.email.trim(),
+      password: values.password,
+      image: values.image.trim() || undefined,
+    });
+
+    if (error) {
+      const message =
+        error.status === 422 || error.status === 400
+          ? (error.message ?? "Please check your details and try again.")
+          : error.status === 409
+            ? "An account with this email already exists. Try logging in instead."
+            : error.status === 429
+              ? "Too many attempts. Please wait a moment and try again."
+              : (error.message ?? "Could not create your account. Please try again.");
+      setFormError(message);
+      toast.error(message);
+      return;
+    }
+
+    clearTokenCache();
+    toast.success("Account created — welcome to PixelMart!");
+
+    try {
+      const profile = await getMyProfile();
+      router.replace(next ?? roleDashboardPath[profile.role]);
+    } catch {
+      router.replace(next ?? "/dashboard");
+    }
+    router.refresh();
+  });
+
+  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const url = await uploadImageFile(file);
+      setValue("image", url, { shouldValidate: true, shouldDirty: true });
+      toast.success("Photo uploaded");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Upload failed. Paste a direct URL instead.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleGoogle() {
+    setFormError(null);
+    setGoogleLoading(true);
+    const origin = window.location.origin;
+    const { error } = await authClient.signIn.social({
+      provider: "google",
+      callbackURL: `${origin}${next ?? "/dashboard"}`,
+      errorCallbackURL: `${origin}/register`,
+    });
+    if (error) {
+      setGoogleLoading(false);
+      const message = error.message ?? "Google sign-up is unavailable right now.";
+      setFormError(message);
+      toast.error(message);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      {formError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/25 bg-destructive/8 px-3.5 py-2.5 text-sm text-destructive"
+        >
+          {formError}
+        </div>
+      ) : null}
+
+      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+        <div className="space-y-1.5">
+          <Label htmlFor="register-name">Full name</Label>
+          <Input
+            id="register-name"
+            autoComplete="name"
+            placeholder="Ayesha Rahman"
+            aria-invalid={errors.name ? "true" : undefined}
+            aria-describedby={errors.name ? "register-name-error" : undefined}
+            {...register("name")}
+          />
+          {errors.name ? (
+            <p id="register-name-error" className="text-xs text-destructive">
+              {errors.name.message}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="register-email">Email</Label>
+          <Input
+            id="register-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            aria-invalid={errors.email ? "true" : undefined}
+            aria-describedby={errors.email ? "register-email-error" : undefined}
+            {...register("email")}
+          />
+          {errors.email ? (
+            <p id="register-email-error" className="text-xs text-destructive">
+              {errors.email.message}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="register-image">Profile photo (optional)</Label>
+          <div className="flex items-start gap-3">
+            <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+              {showPreview ? (
+                <Image
+                  src={imageUrl.trim()}
+                  alt="Profile photo preview"
+                  width={44}
+                  height={44}
+                  unoptimized
+                  className="size-11 object-cover"
+                />
+              ) : (
+                <span className="font-display text-lg font-semibold text-muted-foreground">
+                  {(nameValue.trim()[0] ?? "P").toUpperCase()}
+                </span>
+              )}
+            </div>
+            <div className="min-w-0 flex-1 space-y-2">
+              <Input
+                id="register-image"
+                type="url"
+                placeholder="https://… or upload below"
+                aria-invalid={errors.image ? "true" : undefined}
+                aria-describedby={errors.image ? "register-image-error" : undefined}
+                {...register("image")}
+              />
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="hidden"
+                onChange={(event) => void handleFileChange(event)}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {uploading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+                {uploading ? "Uploading…" : "Upload photo"}
+              </Button>
+            </div>
+          </div>
+          {errors.image ? (
+            <p id="register-image-error" className="text-xs text-destructive">
+              {errors.image.message}
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Paste a direct image link or upload a PNG, JPEG, WebP or GIF up to 3.5 MB.
+            </p>
+          )}
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="register-password">Password</Label>
+            <Input
+              id="register-password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="At least 6 characters"
+              aria-invalid={errors.password ? "true" : undefined}
+              aria-describedby={errors.password ? "register-password-error" : "register-password-hint"}
+              {...register("password")}
+            />
+            {errors.password ? (
+              <p id="register-password-error" className="text-xs text-destructive">
+                {errors.password.message}
+              </p>
+            ) : (
+              <p id="register-password-hint" className="text-xs text-muted-foreground">
+                6+ characters with upper and lowercase letters.
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="register-confirm">Confirm password</Label>
+            <Input
+              id="register-confirm"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Repeat your password"
+              aria-invalid={errors.confirmPassword ? "true" : undefined}
+              aria-describedby={errors.confirmPassword ? "register-confirm-error" : undefined}
+              {...register("confirmPassword")}
+            />
+            {errors.confirmPassword ? (
+              <p id="register-confirm-error" className="text-xs text-destructive">
+                {errors.confirmPassword.message}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <Button type="submit" className="w-full" size="lg" disabled={isSubmitting || uploading}>
+          {isSubmitting ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <UserPlus className="size-4" />
+          )}
+          {isSubmitting ? "Creating your account…" : "Create buyer account"}
+        </Button>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          New accounts start as buyers. You can apply to become a seller from your dashboard at
+          any time.
+        </p>
+      </form>
+
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        or sign up with
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        className="w-full"
+        disabled={googleLoading || isSubmitting}
+        onClick={() => void handleGoogle()}
+      >
+        {googleLoading ? <Loader2 className="size-4 animate-spin" /> : <GoogleIcon />}
+        {googleLoading ? "Redirecting to Google…" : "Continue with Google"}
+      </Button>
+
+      <p className="text-center text-sm text-muted-foreground">
+        Already have an account?{" "}
+        <Link
+          href={loginHref(next)}
+          className="font-medium text-brand underline-offset-4 hover:underline"
+        >
+          Login
+        </Link>
+      </p>
+    </div>
+  );
+}
