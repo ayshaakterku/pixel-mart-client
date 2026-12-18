@@ -9,10 +9,10 @@ import {
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Logo } from "@/components/brand/logo";
+import { useAuth } from "@/components/providers/auth-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,16 +32,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { authClient } from "@/lib/auth-client";
-import { roleDashboardPath, roleLabels, siteConfig, type UserRole } from "@/lib/site";
+import { roleDashboardPath, roleLabels, siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
-
-export type HeaderUser = {
-  name: string;
-  email: string;
-  image?: string | null;
-  role: UserRole;
-};
 
 function getInitials(name: string) {
   return name
@@ -52,9 +44,9 @@ function getInitials(name: string) {
     .join("");
 }
 
-export function Header({ user }: { user: HeaderUser | null }) {
+export function Header() {
   const pathname = usePathname();
-  const router = useRouter();
+  const { user, isLoading, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -66,17 +58,8 @@ export function Header({ user }: { user: HeaderUser | null }) {
   async function handleSignOut() {
     setSigningOut(true);
     try {
-      const { error } = await authClient.signOut();
-      if (error) {
-        toast.error(error.message ?? "Could not sign you out. Please try again.");
-        return;
-      }
-      toast.success("You have been signed out.");
+      await signOut();
       setMobileOpen(false);
-      router.push("/");
-      router.refresh();
-    } catch {
-      toast.error("Could not sign you out. Please try again.");
     } finally {
       setSigningOut(false);
     }
@@ -101,7 +84,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
                   "relative rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
                   active
                     ? "text-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 {link.label}
@@ -120,7 +103,12 @@ export function Header({ user }: { user: HeaderUser | null }) {
             </Link>
           </Button>
 
-          {user ? (
+          {isLoading ? (
+            <div className="flex items-center gap-2" aria-hidden="true">
+              <div className="h-9 w-24 animate-pulse rounded-xl bg-muted" />
+              <div className="size-9 animate-pulse rounded-full bg-muted" />
+            </div>
+          ) : user ? (
             <>
               <Button variant="outline" size="sm" asChild>
                 <Link href={dashboardHref}>
@@ -226,7 +214,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
                           "rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                           isActive(link.href)
                             ? "bg-brand/10 text-brand"
-                            : "text-foreground hover:bg-muted"
+                            : "text-foreground hover:bg-muted",
                         )}
                       >
                         {link.label}
@@ -235,7 +223,18 @@ export function Header({ user }: { user: HeaderUser | null }) {
                   ))}
                 </nav>
 
-                {user ? (
+                {isLoading ? (
+                  <div className="space-y-3 border-t border-border pt-5" aria-hidden="true">
+                    <div className="flex items-center gap-3">
+                      <div className="size-10 animate-pulse rounded-full bg-muted" />
+                      <div className="space-y-2">
+                        <div className="h-3 w-28 animate-pulse rounded-full bg-muted" />
+                        <div className="h-3 w-36 animate-pulse rounded-full bg-muted" />
+                      </div>
+                    </div>
+                    <div className="h-10 w-full animate-pulse rounded-xl bg-muted" />
+                  </div>
+                ) : user ? (
                   <div className="space-y-3 border-t border-border pt-5">
                     <div className="flex items-center gap-3">
                       <Avatar size="lg">

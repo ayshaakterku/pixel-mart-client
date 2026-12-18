@@ -1,0 +1,135 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { ApiError, clearTokenCache, getMyProfile } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
+import type { PublicUser } from "@/lib/types";
+
+type AuthContextValue = {
+  user: PublicUser | null;
+  /** True while the session or profile is still loading (prevents premature redirects). */
+  isLoading: boolean;
+  /** True when Better Auth has a session, even if the profile fetch failed. */
+  hasSession: boolean;
+  isAuthenticated: boolean;
+  /** Replace the cached profile after a successful profile update. */
+  setUser: (user: PublicUser | null) => void;
+  signOut: () => Promise<void>;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const sessionUserId = session?.user?.id ?? null;
+
+  const [profile, setProfile] = useState<PublicUser | null>(null);
+  const [profileFor, setProfileFor] = useState<string | null>(null);
+  const blockedNotifiedFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (isPending || !sessionUserId || profileFor === sessionUserId) return;
+
+    let cancelled = false;
+    const userId = sessionUserId;
+
+    async function loadProfile() {
+      try {
+        const me = await getMyProfile();
+        if (cancelled) return;
+        setProfile(me);
+        setProfileFor(userId);
+      } catch (error) {
+        if (cancelled) return;
+
+        if (error instanceof ApiError && error.status === 403) {
+          if (blockedNotifiedFor.current !== userId) {
+            blockedNotifiedFor.current = userId;
+            toast.error(error.message);
+          }
+          clearTokenCache();
+          await authClient.signOut().catch(() => undefined);
+          if (cancelled) return;
+          setProfile(null);
+          setProfileFor(userId);
+          return;
+        }
+
+        if (error instanceof ApiError && error.status === 401) {
+          // Session may have expired between checks; useSession will refresh.
+          clearTokenCache();
+        } else {
+          toast.error("Could not load your profile. Please refresh the page.");
+        }
+
+        setProfile(null);
+        setProfileFor(userId);
+      }
+    }
+
+    void loadProfile();
+    return () => {
+      cancelled = true;
+    };
+  }, [isPending, sessionUserId, profileFor]);
+
+  const needsProfile = Boolean(sessionUserId) && profileFor !== sessionUserId;
+  const isLoading = isPending || needsProfile;
+
+  const setUser = useCallback(
+    (next: PublicUser | null) => {
+      setProfile(next);
+      setProfileFor(next ? next.id : sessionUserId);
+    },
+    [sessionUserId],
+  );
+
+  const signOut = useCallback(async () => {
+    clearTokenCache();
+    const { error } = await authClient.signOut();
+    if (error) {
+      toast.error(error.message ?? "Could not sign you out. Please try again.");
+      return;
+    }
+    setProfile(null);
+    setProfileFor(null);
+    blockedNotifiedFor.current = null;
+    toast.success("You have been signed out.");
+    router.push("/");
+    router.refresh();
+  }, [router]);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user: sessionUserId && profileFor === sessionUserId ? profile : null,
+      isLoading,
+      hasSession: Boolean(sessionUserId),
+      isAuthenticated: Boolean(sessionUserId && profile),
+      setUser,
+      signOut,
+    }),
+    [sessionUserId, profile, profileFor, isLoading, setUser, signOut],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used inside <AuthProvider>");
+  }
+  return context;
+}
