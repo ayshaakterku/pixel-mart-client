@@ -8,10 +8,8 @@ export const metadata: Metadata = {
 
 export default function AdminDashboardPage() {
   return (
-    <section className="container-page py-10 md:py-14">
-      <AuthGuard allow={["admin"]}>
-        <RoleWelcome />
-      </AuthGuard>
-    </section>
+    <AuthGuard allow={["admin"]}>
+      <RoleWelcome />
+    </AuthGuard>
   );
 }

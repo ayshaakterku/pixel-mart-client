@@ -12,12 +12,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  ApiError,
-  apiFetch,
-  clearTokenCache,
-  getMyProfile,
-} from "@/lib/api";
+import { ApiError, clearTokenCache, getMyProfile } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import type { PublicUser } from "@/lib/types";
 
