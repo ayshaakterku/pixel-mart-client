@@ -13,6 +13,9 @@ This repository contains the **Next.js (App Router) frontend**.
 
 - Public storefront: Home, Explore Products, Product Details, Become a Seller, About, Contact, Privacy Policy, Terms & Conditions
 - Better Auth authentication (email/password + Google) with role-aware navigation and protected routes
+- Seller onboarding: Become a Seller landing page with an application form, live Pending / Approved / Rejected status, rejection feedback and a pre-filled re-apply flow; approved buyers are promoted to seller automatically
+- Seller workspace: Add and edit products with thumbnails, up to six preview images, USD pricing, discounts and tags; private product files upload directly from the browser to Supabase Storage with a short-lived signed URL; My Products provides status tabs, search, pagination, details, archive and delete
+- Admin moderation: review seller applications (approve or reject with a reason), moderate products across all statuses (approve, reject with a moderated reason, archive, delete) and manage categories (create, edit, activate/deactivate, delete)
 - Buyer dashboard: purchases, secure downloads, reviews, wishlist and profile
 - Seller dashboard: product submission with direct private uploads, products, sales, earnings, reviews and public profile
 - Admin dashboard: users, seller applications, product moderation, orders, payments, reviews and categories with aggregation-driven charts
@@ -79,27 +82,50 @@ app/
   (public)/             Header + Footer public shell
     login/              Email/password + Google sign-in
     register/           Registration with photo link or imgbb upload
+    become-seller/      Seller landing page + auth-aware application panel
     profile/            Protected profile editor (role/status read-only)
     unauthorized/       403 page
-    dashboard/          Role-based dashboard routes (buyer, seller, admin)
+    dashboard/          /dashboard role redirect (kept outside the dashboard shell)
+  (dashboard)/          Protected dashboard shell (ink sidebar + top bar)
+    layout.tsx          Wraps every dashboard route in DashboardShell
+    dashboard/
+      buyer/            Buyer overview placeholder with quick links
+      seller/           Seller overview, products/, products/add/, products/[id]/edit/
+      admin/            Admin overview, sellers/, products/, categories/
 components/
+  admin/                Admin sellers, products and categories moderation views
   auth/                 AuthShell, LoginForm, RegisterForm, AuthGuard, AuthLoading
   brand/                Logo mark, wordmark, X/GitHub/LinkedIn icons
-  dashboard/            Role-aware dashboard entry
+  dashboard/            DashboardShell, nav config, page header, pagination bar, empty state, status badges, confirm/reason dialogs, product details dialog, RoleWelcome
   layout/               Session-aware Header, Footer
   motion/               Shared Reveal animation component
   profile/              ProfileForm
-  providers/            AuthProvider (session + live profile + token refresh)
-  ui/                   shadcn/ui primitives styled to the design tokens
+  providers/            AuthProvider (session + live profile, refreshProfile, token refresh)
+  seller/               Seller application panel, product form, image/tag/file upload controls, edit loader, My Products view
+  ui/                   shadcn/ui primitives styled to the design tokens (including tag-input)
 lib/
   api.ts                Fetch wrapper: bearer JWT, token cache, 401 retry
   auth-client.ts        Better Auth client with JWT plugin
   auth-utils.ts         Safe ?next= redirect helpers
-  uploads.ts            Profile image upload via the Express imgbb proxy
+  catalog.ts            Catalog types, file type/price limits, formatters (money, dates, file size)
+  catalog-api.ts        Typed API helpers for categories, seller applications and products
+  uploads.ts            Image upload via imgbb proxy; direct signed private product file upload
   site.ts               Site metadata, navigation, role helpers
   types.ts              Shared API/profile types
   utils.ts              cn helper
 ```
+
+## Private product file upload (client flow)
+
+Product files never pass through Express or Vercel Functions:
+
+1. The seller picks a file in `ProductFileField`. The browser validates its extension against the allowed list and its size (max 100 MB).
+2. The client asks `POST /api/uploads/product-file/sign` on the Express API for a signed upload ticket (`uploadUrl`, `token`, `fileKey`, `fileType`, `fileSize`).
+3. The browser uploads directly to Supabase Storage with `PUT <uploadUrl>` as multipart `FormData` (`cacheControl` + file) and the `x-upsert: false` header.
+4. Only the returned storage key is remembered in form state. When the product is created or updated, the client sends `fileKey`, `fileType` and `fileSize`; the key is never shown or returned to buyers.
+5. Replacing a file on edit uploads the new file first and sends the new key with the update. Leaving the current file alone sends no file fields.
+
+Thumbnails and preview images use a direct URL or the existing imgBB upload proxy (`POST /api/uploads/image`); the imgBB key stays on the server.
 
 ## Design
 
