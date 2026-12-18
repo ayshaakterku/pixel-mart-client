@@ -12,7 +12,12 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ApiError, clearTokenCache, getMyProfile } from "@/lib/api";
+import {
+  ApiError,
+  apiFetch,
+  clearTokenCache,
+  getMyProfile,
+} from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import type { PublicUser } from "@/lib/types";
 
@@ -25,6 +30,11 @@ type AuthContextValue = {
   isAuthenticated: boolean;
   /** Replace the cached profile after a successful profile update. */
   setUser: (user: PublicUser | null) => void;
+  /**
+   * Re-fetch the live profile from the API (for example after a role change
+   * made by an administrator). Returns null when the account gets blocked.
+   */
+  refreshProfile: () => Promise<PublicUser | null>;
   signOut: () => Promise<void>;
 };
 
@@ -96,6 +106,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [sessionUserId],
   );
 
+  const refreshProfile = useCallback(async (): Promise<PublicUser | null> => {
+    if (!sessionUserId) return null;
+    try {
+      const me = await getMyProfile();
+      setProfile(me);
+      setProfileFor(sessionUserId);
+      return me;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 403) {
+        // The account was blocked; clear the local session immediately.
+        if (blockedNotifiedFor.current !== sessionUserId) {
+          blockedNotifiedFor.current = sessionUserId;
+          toast.error(error.message);
+        }
+        clearTokenCache();
+        await authClient.signOut().catch(() => undefined);
+        setProfile(null);
+        setProfileFor(sessionUserId);
+        return null;
+      }
+      throw error;
+    }
+  }, [sessionUserId]);
+
   const signOut = useCallback(async () => {
     clearTokenCache();
     const { error } = await authClient.signOut();
@@ -118,9 +152,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasSession: Boolean(sessionUserId),
       isAuthenticated: Boolean(sessionUserId && profile),
       setUser,
+      refreshProfile,
       signOut,
     }),
-    [sessionUserId, profile, profileFor, isLoading, setUser, signOut],
+    [sessionUserId, profile, profileFor, isLoading, setUser, refreshProfile, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
