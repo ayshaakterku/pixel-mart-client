@@ -1,12 +1,13 @@
 "use client";
 
-import { createAuthClient } from "better-auth/react";
 import { jwtClient } from "better-auth/client/plugins";
+import { createAuthClient } from "better-auth/react";
 
-const baseURL = `${(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000").replace(/\/$/, "")}/api/auth`;
-
+/**
+ * Auth requests go to this same-origin `/api/auth/*`, which Next.js rewrites
+ * to the Express server. That keeps Better Auth cookies first-party on reload.
+ */
 export const authClient = createAuthClient({
-  baseURL,
   plugins: [jwtClient()],
 });
 

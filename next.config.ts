@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const apiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000").replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
@@ -9,6 +11,15 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**" },
       { protocol: "http", hostname: "localhost" },
     ],
+  },
+  async rewrites() {
+    return [
+      {
+        // Proxy Better Auth through the client origin so session cookies are first-party.
+        source: "/api/auth/:path*",
+        destination: `${apiUrl}/api/auth/:path*`,
+      },
+    ];
   },
   turbopack: {
     rules: {
