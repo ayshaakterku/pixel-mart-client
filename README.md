@@ -20,9 +20,9 @@ This repository contains the **Next.js (App Router) frontend**.
 - Seller dashboard: `/dashboard/seller` overview (product status counts, paid sales, gross/commission/net earnings, average rating, Recharts monthly sales vs net earnings chart and best sellers), `/sales` (paid line items with gross, 10% commission, net and pagination), `/earnings` (gross, 10%/90% breakdown and monthly history), `/reviews` (read-only, filter by product and rating) and `/profile` (profile editor plus public storefront preview of approved listings)
 - Admin dashboard: `/dashboard/admin` overview (users by role, sellers, buyers, blocked users, products, pending approvals, orders, verified gross revenue, Recharts monthly revenue/orders, registrations and category distribution), `/users` (search, role/status filters, role change, block/unblock), `/sellers` and `/products` moderation, `/orders` (search by order ID/buyer email, status filter, details; no manual mark-paid), `/payments` (audit of transaction/order/buyer/gateway/amount/status/validation date and safe validation details), `/reviews` (moderation with required reason, soft-delete) and `/categories`
 - Server-side search, filtering, sorting and pagination stored in URL query parameters
-- AI product recommendations rendered from the Express API
+- AI Finder on Home: describe what you need in plain language; Express shortlists approved MongoDB products, a server-only LLM ranks and explains up to three, and the UI shows ranked cards with loading, timeout, retry and empty states
 - Stripe test-mode checkout (hosted Checkout) with Payment Success / Failed / Cancelled result pages, server-verified prices, idempotent confirmation and short-lived signed downloads
-- Optional features: wishlist and up-to-three-product comparison
+- Optional features: buyer wishlist page (`/dashboard/buyer/wishlist`) and side-by-side comparison of up to three approved products (`/compare`) with a floating selection tray
 - Responsive, accessible "Paper & Ink Studio" design with subtle Motion animations and reduced-motion support
 - Global loading skeletons, error page with retry, and custom 404
 
@@ -80,9 +80,10 @@ app/
   error.tsx             Global error boundary with retry
   not-found.tsx         Custom 404
   (public)/             Header + Footer public shell
-    page.tsx            Home: hero search, asset mosaic, AI finder placeholder, real shelves, creators, reviews, CTA
+    page.tsx            Home: hero search, asset mosaic, live AI Finder, real shelves, creators, reviews, CTA
     explore/            URL-driven server search, filters, sort, pagination, loading + error states
-    product/[idOrSlug]/ Product details: gallery, pricing, seller link, order summary, reviews, purchase actions
+    product/[idOrSlug]/ Product details: gallery, pricing, seller link, order summary, wishlist/compare, reviews, purchase actions
+    compare/            Side-by-side comparison of up to three approved products from ?ids= (table on desktop, stacked cards on mobile)
     creators/[id]/      Public creator storefront with approved products
     about/ contact/     Static content pages (contact prepares a validated email draft)
     privacy/ terms/     Legal pages
@@ -98,21 +99,21 @@ app/
   (dashboard)/          Protected dashboard shell (ink sidebar + top bar)
     layout.tsx          Wraps every dashboard route in DashboardShell
     dashboard/
-      buyer/            Buyer overview, purchases/, reviews/ and profile/
+      buyer/            Buyer overview, purchases/, reviews/, wishlist/ and profile/
       seller/           Seller overview, products/, products/add/, products/[id]/edit/, sales/, earnings/, reviews/ and profile/
       admin/            Admin overview, users/, sellers/, products/, categories/, orders/, payments/ and reviews/
 components/
   admin/                Admin overview, users, seller applications, product moderation, categories, orders, payments and review moderation views
   auth/                 AuthShell, LoginForm, RegisterForm, AuthGuard, AuthLoading
   brand/                Logo mark, wordmark, X/GitHub/LinkedIn icons
-  buyer/                Buyer overview, purchases table/details and verified-review management views
+  buyer/                Buyer overview, purchases table/details, verified-review management and wishlist views
   dashboard/            DashboardShell, nav config, page header, pagination bar, empty state, status badges, confirm/reason dialogs, product details dialog, stat cards, feedback/skeletons and Recharts chart components
   layout/               Session-aware Header, Footer
   motion/               Shared Reveal animation component
   profile/              ProfileForm
-  providers/            AuthProvider (session + live profile, refreshProfile, token refresh)
+  providers/            AuthProvider (session + live profile, wishlist sync, refreshProfile, token refresh)
   seller/               Seller application panel, overview, sales, earnings, read-only reviews, public profile preview, product form, image/tag/file upload controls, edit loader, My Products view
-  store/                Storefront: product card, rating, search, explore filters/pagination, gallery, purchase actions, cart/checkout/payment views, download button, verified review panel + form, content blocks
+  store/                Storefront: product card, rating, search, explore filters/pagination, gallery, purchase actions, wishlist/compare toggles, AI Finder + ranked recommendation cards, compare tray/view, cart/checkout/payment views, download button, verified review panel + form, content blocks
   ui/                   shadcn/ui primitives styled to the design tokens (including tag-input)
 lib/
   api.ts                Fetch wrapper: bearer JWT, token cache, 401 retry
@@ -120,9 +121,13 @@ lib/
   auth-utils.ts         Safe ?next= redirect helpers
   catalog.ts            Catalog types, file type/price limits, formatters (money, dates, file size)
   catalog-api.ts        Typed API helpers for categories, seller applications and products
-  public-api.ts         Server-safe public storefront fetches (Home, Explore, product, reviews, creator)
+  public-api.ts         Server-safe public storefront fetches (Home, Explore, product, reviews, creator, compare)
   explore-query.ts      URL query parsing/serialisation and pagination helpers for Explore
+  ai-api.ts             Typed AI Finder request with a client-side timeout and friendly errors
+  wishlist-api.ts       Typed buyer wishlist list/add/remove helpers
   cart.ts               Reactive local cart store (localStorage + useSyncExternalStore) and helpers
+  compare.ts            Reactive local comparison store (localStorage, max 3, useSyncExternalStore, cross-tab sync)
+  compare-query.ts      Product id normalisation, /compare URL parsing and link builder
   orders.ts             Order, payment and quote types plus status labels
   orders-api.ts         Typed buyer order, checkout, confirmation and download API helpers
   reviews-api.ts        Typed verified-purchase review eligibility and CRUD helpers
@@ -140,7 +145,7 @@ lib/
 - Home fetches one aggregated `GET /api/home` overview (featured, trending, recently added, featured creators, latest verified reviews and real totals). Every shelf shows a graceful empty state when the database has no matching records; nothing is hardcoded.
 - Explore fetches `GET /api/products` on the server from URL query parameters (`q`, `category`, `minPrice`, `maxPrice`, `rating`, `fileType`, `sort`, `page`, `limit`). The search field, filter bar and sort select only update the URL, so state is shareable, reload-safe and combined on the backend.
 - Product Details uses `GET /api/products/:idOrSlug` and `GET /api/products/:idOrSlug/reviews`. Guests are sent to `/login?next=/product/...` when they try to buy; only buyer accounts can add to cart. Seller names link to `/creators/:id`.
-- The AI Finder panel on Home is a deliberate placeholder until the server-side recommendation endpoint is built.
+- Product cards and the Product Details page include Wishlist and Compare controls; guests who choose Wishlist sign in and return to the page.
 
 ## Cart, checkout, payments and verified reviews
 
@@ -150,6 +155,12 @@ lib/
 - **Payment result pages** (`/payment/success`, `/payment/failed`, `/payment/cancelled`) are buyer-only and preserve their `orderId` query parameter through login. The success page calls `POST /api/payments/stripe/confirm`; the server re-fetches the stored session from Stripe (the client never sends a trusted session ID), marks the order paid idempotently and the page clears the cart, shows the order summary and offers secure downloads. Failed and cancelled pages call the user-facing cancel endpoint when an order exists, and keep the cart for another attempt.
 - **Secure downloads** call `POST /api/orders/:orderId/products/:productId/download-url` for a paid item and open the 120-second signed Supabase URL. The private `fileKey` is never exposed. If Stripe or Supabase is not configured the server replies with a clear 503 message shown in the UI.
 - **Verified reviews**: the product page review panel checks `GET /api/reviews/eligibility?productId=...`. Eligible buyers write a star rating and comment; existing reviews can be edited or deleted inline; the product page refreshes so new verified reviews and ratings appear. `/dashboard/buyer/reviews` lists eligible paid products and all own reviews with create/edit/delete dialogs. Reviews remain one per buyer per product and require a paid order.
+
+## AI Finder, wishlist and comparison
+
+- **AI Finder** (Home) posts `{ query }` (5–400 characters) to the public, rate-limited `POST /api/ai/recommend` endpoint through `lib/ai-api.ts` with a 20-second `AbortController` timeout. Only Express knows `AI_API_KEY`; the browser never talks to the model provider. The panel shows a loading status, a friendly `alert` with retry on failures (503 not configured, 502 provider/parse error, 504 timeout, 429 rate limit), an empty state when nothing fits, and ranked recommendation cards with thumbnail, match badge, "Why it fits" reason and wishlist/compare buttons. The server returns only approved products from its MongoDB shortlist.
+- **Wishlist** is buyer-only and embedded in `users.wishlist`; there is no extra collection. `WishlistButton` toggles `POST /api/wishlist` / `DELETE /api/wishlist/:productId`, syncs the returned id array into `AuthProvider`, and guards guests (redirect to `/login?next=...`) and non-buyer roles (toast). `/dashboard/buyer/wishlist` loads `GET /api/wishlist`, renders approved saved products as live cards and updates immediately when one is removed; the server prunes products that are no longer approved.
+- **Comparison** keeps only product summaries in `localStorage` (`pixelmart:compare`, up to three, no duplicates) through `lib/compare.ts` and `useSyncExternalStore`, synced across tabs. `CompareTray` (mounted in the root layout, hidden on `/compare` and when empty) lists the selections and enables **Compare now** once two or more are chosen. `/compare?ids=...` is a server component that validates/deduplicates the ids (`lib/compare-query.ts`), fetches fresh facts from `GET /api/products/compare?ids=...` and renders a desktop comparison table plus stacked mobile cards covering price/discount, category, file type, file size, rating/reviews, sales, last updated, tags and descriptions. Missing or unapproved ids are reported as `missingIds`, pruned from local state and explained in a notice; errors show a retry action.
 
 ## Private product file upload (client flow)
 
@@ -167,7 +178,7 @@ Thumbnails and preview images use a direct URL or the existing imgBB upload prox
 
 All dashboards live under `/dashboard/<role>` inside the shared responsive shell (`DashboardShell`: collapsible ink sidebar, top bar, profile menu, full-width content) and render only the signed-in role's navigation. `AuthGuard` waits for the Better Auth session and live profile before redirecting, so reloading any dashboard route never sends a signed-in user to Login. Every client fetch relies on the server to enforce roles, ownership and blocked status; no user ID, role, price or total is trusted from the client. Loading states use skeletons, failures show a retry action and empty states never show fake data.
 
-- **Buyer** — Overview (`/dashboard/buyer`) reads `GET /api/buyer/dashboard` and shows KPI cards plus recent purchases and recently accessed downloads (each re-download uses a fresh signed URL). `/purchases` and `/reviews` are described above. `/profile` reuses `ProfileForm` with email, role and status shown read-only.
+- **Buyer** — Overview (`/dashboard/buyer`) reads `GET /api/buyer/dashboard` and shows KPI cards plus recent purchases and recently accessed downloads (each re-download uses a fresh signed URL). `/purchases`, `/reviews` and `/wishlist` are described above. `/profile` reuses `ProfileForm` with email, role and status shown read-only.
 - **Seller** — Overview reads `GET /api/seller/dashboard`, renders KPI cards, a Recharts 12-month gross sales vs net earnings bar chart and a best-sellers list, plus a 10%/90% payout breakdown (no payout automation). `/sales` reads `GET /api/seller/sales` (paginated paid line items with gross, 10% commission, 90% net), `/earnings` reads `GET /api/seller/earnings` (totals and monthly history), `/reviews` reads `GET /api/seller/reviews` with product and rating filters (read-only), and `/profile` combines `ProfileForm` with a live preview from `GET /api/creators/:id` showing approved listings.
 - **Admin** — Overview reads `GET /api/admin/dashboard` and charts verified revenue/paid orders, monthly registrations and category distribution. `/users` supports role tabs, status filter, search, details, role changes (buyer/seller/admin) and block/unblock with confirmations; changing your own role refreshes the live profile. `/orders` supports search by order ID or buyer email, status tabs, details and pagination with no manual mark-paid control. `/payments` supports search/filter and shows only allowlisted, non-sensitive verification details. `/reviews` supports published/removed/all tabs, rating and text filters, details and removal through `ReasonDialog`, which requires a moderation reason before calling `PATCH /api/admin/reviews/:id/remove`.
 
