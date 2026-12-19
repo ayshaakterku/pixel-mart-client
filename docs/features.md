@@ -28,6 +28,8 @@ Rules:
 
 Registration validation: name, email, photo URL optional (direct link or imgbb upload), password min 6 chars with at least one uppercase and one lowercase. No email verification, no forgot-password.
 
+Registration intent: the form offers **Buyer** and **Seller** options (also preselected by `/register?intent=seller`). Both create a normal `buyer` account because role is never accepted from registration; choosing Seller redirects the new user straight to the `/become-seller#apply` application (Google sign-up lands on `/become-seller`). The role changes to `seller` only after an admin approves the submitted application.
+
 Login redirects: by role dashboard, or back to the intended path (`?next=/product/...` or `/checkout`) when present.
 
 ## 3. Public storefront

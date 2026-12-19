@@ -1,7 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Upload, UserPlus } from "lucide-react";
+import {
+  Check,
+  Loader2,
+  ShieldCheck,
+  ShoppingBag,
+  Store,
+  Upload,
+  UserPlus,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -17,6 +25,9 @@ import { authClient } from "@/lib/auth-client";
 import { loginHref, safeNextPath } from "@/lib/auth-utils";
 import { roleDashboardPath } from "@/lib/site";
 import { uploadImageFile } from "@/lib/uploads";
+import { cn } from "@/lib/utils";
+
+type RegisterIntent = "buyer" | "seller";
 
 const registerSchema = z
   .object({
@@ -74,10 +85,14 @@ export function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = safeNextPath(searchParams.get("next"));
+  const [intent, setIntent] = useState<RegisterIntent>(() =>
+    searchParams.get("intent") === "seller" ? "seller" : "buyer",
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sellerApplyPath = "/become-seller#apply";
 
   const {
     register,
@@ -118,13 +133,21 @@ export function RegisterForm() {
     }
 
     clearTokenCache();
-    toast.success("Account created — welcome to PixelMart!");
+    toast.success(
+      intent === "seller"
+        ? "Account created — next, submit your seller application."
+        : "Account created — welcome to PixelMart!",
+    );
 
     try {
       const profile = await getMyProfile();
-      router.replace(next ?? roleDashboardPath[profile.role]);
+      router.replace(
+        intent === "seller"
+          ? sellerApplyPath
+          : (next ?? roleDashboardPath[profile.role]),
+      );
     } catch {
-      router.replace(next ?? "/dashboard");
+      router.replace(intent === "seller" ? sellerApplyPath : (next ?? "/dashboard"));
     }
     router.refresh();
   });
@@ -150,9 +173,11 @@ export function RegisterForm() {
     setFormError(null);
     setGoogleLoading(true);
     const origin = window.location.origin;
+    const callbackPath =
+      intent === "seller" ? "/become-seller" : (next ?? "/dashboard");
     const { error } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: `${origin}${next ?? "/dashboard"}`,
+      callbackURL: `${origin}${callbackPath}`,
       errorCallbackURL: `${origin}/register`,
     });
     if (error) {
@@ -175,6 +200,94 @@ export function RegisterForm() {
       ) : null}
 
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-foreground">
+            How do you want to use PixelMart?
+          </legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                {
+                  value: "buyer",
+                  title: "Buyer",
+                  description: "Shop, download and review products",
+                  icon: ShoppingBag,
+                },
+                {
+                  value: "seller",
+                  title: "Seller",
+                  description: "Open a storefront and sell your work",
+                  icon: Store,
+                },
+              ] as const
+            ).map((option) => {
+              const Icon = option.icon;
+              const selected = intent === option.value;
+              return (
+                <label
+                  key={option.value}
+                  className={cn(
+                    "relative flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-card",
+                    selected
+                      ? "border-brand bg-brand/6 shadow-paper"
+                      : "border-border bg-card hover:border-brand/35",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="register-intent"
+                    value={option.value}
+                    checked={selected}
+                    onChange={() => setIntent(option.value)}
+                    className="sr-only"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors",
+                      selected ? "bg-brand text-primary-foreground" : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-foreground">{option.title}</span>
+                      {selected ? (
+                        <Check aria-hidden="true" className="size-4 shrink-0 text-brand" />
+                      ) : null}
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                      {option.description}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {intent === "seller"
+              ? "Seller access is granted after an admin approves your store application. Your new account starts as a buyer until then."
+              : "Buyer accounts can purchase, download, review and save products to a wishlist."}
+          </p>
+        </fieldset>
+
+        {intent === "seller" ? (
+          <div
+            role="note"
+            className="flex items-start gap-3 rounded-xl border border-brand/20 bg-brand/5 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground"
+          >
+            <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand" />
+            <p>
+              For account security, every new registration is created as a buyer. After you
+              create your account, we&apos;ll take you straight to the{" "}
+              <span className="font-medium text-foreground">Become a Seller</span> application.
+              Once an admin approves it, your role changes to Seller and the seller dashboard
+              unlocks.
+            </p>
+          </div>
+        ) : null}
+
         <div className="space-y-1.5">
           <Label htmlFor="register-name">Full name</Label>
           <Input
@@ -316,11 +429,16 @@ export function RegisterForm() {
           ) : (
             <UserPlus className="size-4" />
           )}
-          {isSubmitting ? "Creating your account…" : "Create buyer account"}
+          {isSubmitting
+            ? "Creating your account…"
+            : intent === "seller"
+              ? "Create account & apply to sell"
+              : "Create buyer account"}
         </Button>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          New accounts start as buyers. You can apply to become a seller from your dashboard at
-          any time.
+          {intent === "seller"
+            ? "You'll choose store details on the next step. Only approved applications unlock seller features and publishing."
+            : "New accounts start as buyers. You can apply to become a seller from your dashboard at any time."}
         </p>
       </form>
 

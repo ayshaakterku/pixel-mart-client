@@ -428,7 +428,7 @@ export function SellerApplicationPanel() {
             <Link href="/login?next=/become-seller">Login to apply</Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/register?next=/become-seller">Create an account</Link>
+            <Link href="/register?intent=seller&next=/become-seller">Create an account</Link>
           </Button>
         </div>
       </div>

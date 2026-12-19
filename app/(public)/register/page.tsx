@@ -6,7 +6,7 @@ import { RegisterForm } from "@/components/auth/register-form";
 export const metadata: Metadata = {
   title: "Create account",
   description:
-    "Create a free PixelMart buyer account to purchase and download digital products from independent creators.",
+    "Create a free PixelMart account to shop digital products as a buyer, or apply to open your own storefront as a seller.",
 };
 
 function RegisterFormFallback() {
@@ -26,7 +26,7 @@ export default function RegisterPage() {
     <AuthShell
       eyebrow="Join PixelMart"
       title="Create your account"
-      description="Every new account starts as a buyer. Browse, purchase, download and review products — or apply to open your own storefront later."
+      description="Every new account starts securely as a buyer. Choose Buyer to shop digital products, or Seller to create your account and go straight to the seller application for admin approval."
     >
       <Suspense fallback={<RegisterFormFallback />}>
         <RegisterForm />
