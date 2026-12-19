@@ -1,7 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { CompareToggle } from "@/components/store/compare-toggle";
 import { StarRating } from "@/components/store/star-rating";
+import { WishlistButton } from "@/components/store/wishlist-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatMoney, type PublicProduct } from "@/lib/catalog";
@@ -79,12 +81,23 @@ export function ProductCard({ product, rank }: ProductCardProps) {
             ) : null}
           </div>
 
-          <Button asChild variant="outline" className="mt-4 w-full">
-            <Link href={href}>
-              View details
-              <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </Link>
-          </Button>
+          <div className="mt-4 flex items-center gap-1.5">
+            <Button asChild variant="outline" className="min-w-0 flex-1">
+              <Link href={href}>
+                View details
+                <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+              </Link>
+            </Button>
+            <WishlistButton productId={product.id} productName={product.name} />
+            <CompareToggle
+              product={{
+                id: product.id,
+                name: product.name,
+                slug: product.slug,
+                thumbnail: product.thumbnail,
+              }}
+            />
+          </div>
         </div>
       </div>
     </article>

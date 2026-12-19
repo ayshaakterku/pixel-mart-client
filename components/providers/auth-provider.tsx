@@ -25,6 +25,8 @@ type AuthContextValue = {
   isAuthenticated: boolean;
   /** Replace the cached profile after a successful profile update. */
   setUser: (user: PublicUser | null) => void;
+  /** Keep the cached profile's saved product ids in sync after wishlist changes. */
+  setWishlist: (wishlist: string[]) => void;
   /**
    * Re-fetch the live profile from the API (for example after a role change
    * made by an administrator). Returns null when the account gets blocked.
@@ -101,6 +103,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [sessionUserId],
   );
 
+  const setWishlist = useCallback((wishlist: string[]) => {
+    setProfile((previous) => (previous ? { ...previous, wishlist } : previous));
+  }, []);
+
   const refreshProfile = useCallback(async (): Promise<PublicUser | null> => {
     if (!sessionUserId) return null;
     try {
@@ -147,10 +153,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasSession: Boolean(sessionUserId),
       isAuthenticated: Boolean(sessionUserId && profile),
       setUser,
+      setWishlist,
       refreshProfile,
       signOut,
     }),
-    [sessionUserId, profile, profileFor, isLoading, setUser, refreshProfile, signOut],
+    [sessionUserId, profile, profileFor, isLoading, setUser, setWishlist, refreshProfile, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

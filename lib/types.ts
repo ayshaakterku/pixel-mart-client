@@ -11,6 +11,8 @@ export type PublicUser = {
   bio: string | null;
   role: UserRole;
   status: UserStatus;
+  /** Saved approved product ids embedded in the buyer's profile. */
+  wishlist: string[];
   createdAt: string;
 };
 

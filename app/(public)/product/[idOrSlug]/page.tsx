@@ -14,6 +14,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductGallery } from "@/components/store/product-gallery";
 import { ProductPurchaseActions } from "@/components/store/product-purchase-actions";
+import { CompareToggle } from "@/components/store/compare-toggle";
+import { WishlistButton } from "@/components/store/wishlist-button";
 import { ReviewCallout } from "@/components/store/review-callout";
 import { StarRating } from "@/components/store/star-rating";
 import { StoreEmptyState } from "@/components/store/store-empty-state";
@@ -350,6 +352,25 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
                   sellerName: seller?.name ?? null,
                 }}
               />
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <WishlistButton
+                  productId={product.id}
+                  productName={product.name}
+                  nextPath={productPath}
+                  showLabel
+                  className="w-full"
+                />
+                <CompareToggle
+                  product={{
+                    id: product.id,
+                    name: product.name,
+                    slug: product.slug,
+                    thumbnail: product.thumbnail,
+                  }}
+                  showLabel
+                  className="w-full"
+                />
+              </div>
             </div>
 
             <div className="mt-5 rounded-2xl bg-secondary/60 p-4">
