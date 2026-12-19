@@ -22,6 +22,7 @@ export const siteConfig = {
   footerLinks: {
     marketplace: [
       { label: "Explore Products", href: "/explore" },
+      { label: "Compare Products", href: "/compare" },
       { label: "Become a Seller", href: "/become-seller" },
       { label: "About Us", href: "/about" },
       { label: "Contact", href: "/contact" },

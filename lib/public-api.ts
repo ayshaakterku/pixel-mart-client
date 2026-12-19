@@ -93,6 +93,12 @@ export type PublicProductList = {
   meta: PaginationMeta;
 };
 
+export type PublicProductComparison = {
+  items: PublicProduct[];
+  /** Requested ids that are missing or no longer approved. */
+  missingIds: string[];
+};
+
 /** Server-side Explore query: approved products only, all filters combined. */
 export async function getPublicProducts(
   query: PublicProductQuery = {},
@@ -121,6 +127,17 @@ export async function getPublicProduct(idOrSlug: string): Promise<PublicProduct>
     `/api/products/${encodeURIComponent(idOrSlug)}`,
   );
   return response.data.product;
+}
+
+/** Approved products for the side-by-side comparison page, in requested order. */
+export async function getPublicProductsCompare(
+  ids: readonly string[],
+): Promise<PublicProductComparison> {
+  if (ids.length === 0) return { items: [], missingIds: [] };
+  const response = await publicFetch<PublicProductComparison>(
+    `/api/products/compare?ids=${encodeURIComponent(ids.join(","))}`,
+  );
+  return response.data;
 }
 
 export async function getPublicCategories(): Promise<Category[]> {

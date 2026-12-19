@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, Geist } from "next/font/google";
 import { AuthProvider } from "@/components/providers/auth-provider";
+import { CompareTray } from "@/components/store/compare-tray";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { siteConfig } from "@/lib/site";
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TooltipProvider delayDuration={200}>
           <AuthProvider>{children}</AuthProvider>
         </TooltipProvider>
+        <CompareTray />
         <Toaster position="top-right" richColors closeButton />
       </body>
     </html>
