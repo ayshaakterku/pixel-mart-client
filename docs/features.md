@@ -86,10 +86,10 @@ Login redirects: by role dashboard, or back to the intended path (`?next=/produc
 Shared shell: dark ink sidebar (collapsible on mobile with sheet), top bar with page title + profile menu, content area full-width max-w-7xl, role-specific navigation only. Client layout waits for session before redirecting; server returns 401/403 for wrong role.
 
 ### Buyer `/dashboard/buyer`
-- Overview: total purchases, total spent, downloadable products count, reviews count, recent purchases, recently accessed downloads (aggregation).
+- Overview: total purchases, total spent, downloadable products count, reviews count, 5 recent purchases, 5 recently accessed downloads with secure re-download (`GET /buyer/dashboard`, aggregation).
 - `/purchases`: own orders table (Order ID, date, products, total, payment status, order status, details, secure download).
 - `/reviews`: list own reviews, create for eligible purchases, edit, delete.
-- `/wishlist`: saved approved products, remove, move to cart.
+- `/wishlist`: optional feature, not implemented in Phase 6.
 - `/profile`: name, email, photo, phone, bio; role/status read-only.
 
 ### Seller `/dashboard/seller`
@@ -97,8 +97,8 @@ Shared shell: dark ink sidebar (collapsible on mobile with sheet), top bar with 
 - `/products/add`: form with category dropdown from active categories, descriptions, thumbnail, previews, product file (direct-to-Supabase signed upload), price, discount price, tags, file type, file size. Saves as `pending`. Only private storage key is stored.
 - `/products`: own products table (name, category, price, sales, rating, status, created date, rejection reason) with view/edit/archive/delete. Significant edits reset status to `pending`.
 - `/products/[id]/edit`: update own product; price/name/category/description/file changes re-enter moderation.
-- `/sales`: paid order line items for own products (order ID, product, date, quantity, gross, 10% commission, net).
-- `/earnings`: gross, commission (10%), net (90%), history from verified paid orders.
+- `/sales`: paid order line items for own products (order ID, product, date, quantity, gross, 10% commission rounded per item, net).
+- `/earnings`: gross, commission (10%), net (90%), monthly history from verified paid orders (no payouts).
 - `/reviews`: read-only reviews for own products, filter by product and rating.
 - `/profile`: photo, bio, contact, public profile preview with approved listings.
 
@@ -108,8 +108,8 @@ Shared shell: dark ink sidebar (collapsible on mobile with sheet), top bar with 
 - `/sellers`: seller applications review; approve (role → seller) / reject with reason.
 - `/products`: all products paginated; view, approve, reject (reason required), archive, delete.
 - `/orders`: all orders; search by order ID/buyer email, filter by status, details. No manual mark-paid.
-- `/payments`: transaction ID, order ID, buyer, gateway, amount, status, validation date, masked validation details; search/filter. No sensitive gateway secrets.
-- `/reviews`: all reviews; soft-delete with required moderation reason.
+- `/payments`: transaction ID, order ID, buyer, gateway, amount, status, validation date, allowlisted non-sensitive validation details; search/filter. No sensitive gateway secrets or card data.
+- `/reviews`: all reviews (active/removed/all); soft-delete with required moderation reason, mark moderator/time and recalculate product rating.
 - `/categories`: CRUD categories (needed for Add Product category dropdown). Six application collections only; categories embed nothing extra.
 
 ## 6. AI recommendations
@@ -137,21 +137,22 @@ Shared shell: dark ink sidebar (collapsible on mobile with sheet), top bar with 
 
 - `GET /health`
 - `/auth/*` Better Auth handler
-- `GET /products` (public, approved only, search/filter/sort/pagination), `GET /products/:idOrSlug` (approved only), `GET /products/compare`, `GET /products/:id/reviews`
+- `GET /products` (public, approved only, search by product text or creator name, filter/sort/pagination), `GET /products/:idOrSlug` (approved only), `GET /products/:idOrSlug/reviews` (public verified reviews), `GET /products/compare`
 - `GET /seller/products` (seller owner, paginated), `POST /seller/products` (seller owner, saved as pending), `GET /seller/products/:id`, `PATCH /seller/products/:id` (major edits resubmit to pending), `POST /seller/products/:id/archive`, `DELETE /seller/products/:id`
 - `POST /uploads/image` (imgBB proxy for profile/catalog images), `POST /uploads/product-file/sign` (seller only: returns a signed direct-upload URL and storage key for the private bucket)
-- `POST /reviews`, `PATCH /reviews/:id`, `DELETE /reviews/:id`
+- `POST /reviews` (buyer with paid order), `PATCH /reviews/:id`, `DELETE /reviews/:id` (author only), `GET /reviews/me`, `GET /reviews/eligible`, `GET /reviews/eligibility?productId=`
 - `POST /seller-applications`, `GET /seller-applications/me`
 - `GET /categories` (active only); admin: `GET /admin/categories`, `POST /admin/categories`, `PATCH /admin/categories/:id`, `DELETE /admin/categories/:id`
 - Admin seller review: `GET /admin/seller-applications`, `PATCH /admin/seller-applications/:id/approve`, `PATCH /admin/seller-applications/:id/reject`
 - Admin product moderation: `GET /admin/products`, `GET /admin/products/:id`, `PATCH /admin/products/:id/approve`, `PATCH /admin/products/:id/reject` (reason required), `PATCH /admin/products/:id/archive`, `DELETE /admin/products/:id`
-- `POST /orders/checkout`, `GET /orders/mine`, `GET /orders/:id`, `POST /orders/:orderId/products/:productId/download-url`, Stripe webhook `POST /payments/stripe/webhook`, session confirmation `POST /payments/stripe/confirm`
-- `GET /home` or dedicated public endpoints for home sections
-- `/wishlist` toggle/list
-- `POST /ai/recommend`
-- Admin: `/admin/stats`, `/admin/users`, `/admin/sellers`, `/admin/products`, `/admin/orders`, `/admin/payments`, `/admin/reviews`, `/admin/categories`
-- Seller: `/seller/stats`, `/seller/products`, `/seller/sales`, `/seller/earnings`, `/seller/reviews`
-- Buyer: `/buyer/stats`
+- `POST /orders/checkout`, `POST /orders/quote`, `GET /orders/mine`, `GET /orders/:id`, `POST /orders/:orderId/cancel`, `POST /orders/:orderId/products/:productId/download-url`, Stripe webhook `POST /payments/stripe/webhook`, session confirmation `POST /payments/stripe/confirm`
+- `GET /home` (implemented: aggregated Home overview)
+- `GET /creators/:id` (implemented: public active creator profile + approved products)
+- Dashboard APIs use `verifyToken` + role guard and read the live role/status from MongoDB:
+  - Buyer: `GET /buyer/dashboard`
+  - Seller: `GET /seller/dashboard`, `GET /seller/sales` (`page`, `limit`), `GET /seller/earnings`, `GET /seller/reviews` (`productId`, `rating`, `page`, `limit`)
+  - Admin: `GET /admin/dashboard`; users `GET /admin/users` (`q`, `role`, `status`, paginated), `GET /admin/users/:id`, `PATCH /admin/users/:id/role` (strict `{ role }`), `PATCH /admin/users/:id/block`, `PATCH /admin/users/:id/unblock`; orders `GET /admin/orders` (`q`, `status`, paginated), `GET /admin/orders/:orderId`; payments `GET /admin/payments` (`q`, `status`, paginated; safe validation fields only); reviews `GET /admin/reviews` (`status=active|removed|all`, `productId`, `rating`, `q`, paginated), `PATCH /admin/reviews/:id/remove` (strict `{ reason }` 5–500 characters, soft-delete + rating recalculation)
+- Planned optional/AI endpoints: `/wishlist` toggle/list, `POST /ai/recommend`, `GET /products/compare?ids=...`
 - `GET /users/me`, `PATCH /users/me`
 
 Every list endpoint returns `{ success: true, data: [...], meta: { total, page, limit, totalPages } }`.

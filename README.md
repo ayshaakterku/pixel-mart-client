@@ -16,9 +16,9 @@ This repository contains the **Next.js (App Router) frontend**.
 - Seller onboarding: Become a Seller landing page with an application form, live Pending / Approved / Rejected status, rejection feedback and a pre-filled re-apply flow; approved buyers are promoted to seller automatically
 - Seller workspace: Add and edit products with thumbnails, up to six preview images, USD pricing, discounts and tags; private product files upload directly from the browser to Supabase Storage with a short-lived signed URL; My Products provides status tabs, search, pagination, details, archive and delete
 - Admin moderation: review seller applications (approve or reject with a reason), moderate products across all statuses (approve, reject with a moderated reason, archive, delete) and manage categories (create, edit, activate/deactivate, delete)
-- Buyer dashboard: purchases, secure downloads, reviews, wishlist and profile. Phase 5 ships `/dashboard/buyer/purchases` (order history, payment/order status, details and secure downloads) and `/dashboard/buyer/reviews` (eligible paid products, create, edit and delete own verified reviews)
-- Seller dashboard: product submission with direct private uploads, products, sales, earnings, reviews and public profile
-- Admin dashboard: users, seller applications, product moderation, orders, payments, reviews and categories with aggregation-driven charts
+- Buyer dashboard: `/dashboard/buyer` aggregation-powered overview (total purchases, total spent, downloadable products, review count, recent purchases and recently accessed downloads with secure re-download), `/purchases` (order history, payment/order status, details and secure downloads), `/reviews` (eligible paid products, create, edit and delete own verified reviews) and `/profile` (name, email, photo, phone, bio; role/status read-only)
+- Seller dashboard: `/dashboard/seller` overview (product status counts, paid sales, gross/commission/net earnings, average rating, Recharts monthly sales vs net earnings chart and best sellers), `/sales` (paid line items with gross, 10% commission, net and pagination), `/earnings` (gross, 10%/90% breakdown and monthly history), `/reviews` (read-only, filter by product and rating) and `/profile` (profile editor plus public storefront preview of approved listings)
+- Admin dashboard: `/dashboard/admin` overview (users by role, sellers, buyers, blocked users, products, pending approvals, orders, verified gross revenue, Recharts monthly revenue/orders, registrations and category distribution), `/users` (search, role/status filters, role change, block/unblock), `/sellers` and `/products` moderation, `/orders` (search by order ID/buyer email, status filter, details; no manual mark-paid), `/payments` (audit of transaction/order/buyer/gateway/amount/status/validation date and safe validation details), `/reviews` (moderation with required reason, soft-delete) and `/categories`
 - Server-side search, filtering, sorting and pagination stored in URL query parameters
 - AI product recommendations rendered from the Express API
 - Stripe test-mode checkout (hosted Checkout) with Payment Success / Failed / Cancelled result pages, server-verified prices, idempotent confirmation and short-lived signed downloads
@@ -98,20 +98,20 @@ app/
   (dashboard)/          Protected dashboard shell (ink sidebar + top bar)
     layout.tsx          Wraps every dashboard route in DashboardShell
     dashboard/
-      buyer/            Buyer overview placeholder, purchases/ and reviews/
-      seller/           Seller overview, products/, products/add/, products/[id]/edit/
-      admin/            Admin overview, sellers/, products/, categories/
+      buyer/            Buyer overview, purchases/, reviews/ and profile/
+      seller/           Seller overview, products/, products/add/, products/[id]/edit/, sales/, earnings/, reviews/ and profile/
+      admin/            Admin overview, users/, sellers/, products/, categories/, orders/, payments/ and reviews/
 components/
-  admin/                Admin sellers, products and categories moderation views
+  admin/                Admin overview, users, seller applications, product moderation, categories, orders, payments and review moderation views
   auth/                 AuthShell, LoginForm, RegisterForm, AuthGuard, AuthLoading
   brand/                Logo mark, wordmark, X/GitHub/LinkedIn icons
-  buyer/                Buyer purchases table/details and verified-review management views
-  dashboard/            DashboardShell, nav config, page header, pagination bar, empty state, status badges, confirm/reason dialogs, product details dialog, RoleWelcome
+  buyer/                Buyer overview, purchases table/details and verified-review management views
+  dashboard/            DashboardShell, nav config, page header, pagination bar, empty state, status badges, confirm/reason dialogs, product details dialog, stat cards, feedback/skeletons and Recharts chart components
   layout/               Session-aware Header, Footer
   motion/               Shared Reveal animation component
   profile/              ProfileForm
   providers/            AuthProvider (session + live profile, refreshProfile, token refresh)
-  seller/               Seller application panel, product form, image/tag/file upload controls, edit loader, My Products view
+  seller/               Seller application panel, overview, sales, earnings, read-only reviews, public profile preview, product form, image/tag/file upload controls, edit loader, My Products view
   store/                Storefront: product card, rating, search, explore filters/pagination, gallery, purchase actions, cart/checkout/payment views, download button, verified review panel + form, content blocks
   ui/                   shadcn/ui primitives styled to the design tokens (including tag-input)
 lib/
@@ -126,6 +126,8 @@ lib/
   orders.ts             Order, payment and quote types plus status labels
   orders-api.ts         Typed buyer order, checkout, confirmation and download API helpers
   reviews-api.ts        Typed verified-purchase review eligibility and CRUD helpers
+  dashboard.ts          Dashboard response types for buyer, seller and admin views
+  dashboard-api.ts      Typed dashboard, seller analytics, admin management and moderation API helpers
   use-is-client.ts      SSR-safe hydration flag for browser-only state
   uploads.ts            Image upload via imgbb proxy; direct signed private product file upload
   site.ts               Site metadata, navigation, role helpers
@@ -160,6 +162,16 @@ Product files never pass through Express or Vercel Functions:
 5. Replacing a file on edit uploads the new file first and sends the new key with the update. Leaving the current file alone sends no file fields.
 
 Thumbnails and preview images use a direct URL or the existing imgBB upload proxy (`POST /api/uploads/image`); the imgBB key stays on the server.
+
+## Role-scoped dashboards
+
+All dashboards live under `/dashboard/<role>` inside the shared responsive shell (`DashboardShell`: collapsible ink sidebar, top bar, profile menu, full-width content) and render only the signed-in role's navigation. `AuthGuard` waits for the Better Auth session and live profile before redirecting, so reloading any dashboard route never sends a signed-in user to Login. Every client fetch relies on the server to enforce roles, ownership and blocked status; no user ID, role, price or total is trusted from the client. Loading states use skeletons, failures show a retry action and empty states never show fake data.
+
+- **Buyer** — Overview (`/dashboard/buyer`) reads `GET /api/buyer/dashboard` and shows KPI cards plus recent purchases and recently accessed downloads (each re-download uses a fresh signed URL). `/purchases` and `/reviews` are described above. `/profile` reuses `ProfileForm` with email, role and status shown read-only.
+- **Seller** — Overview reads `GET /api/seller/dashboard`, renders KPI cards, a Recharts 12-month gross sales vs net earnings bar chart and a best-sellers list, plus a 10%/90% payout breakdown (no payout automation). `/sales` reads `GET /api/seller/sales` (paginated paid line items with gross, 10% commission, 90% net), `/earnings` reads `GET /api/seller/earnings` (totals and monthly history), `/reviews` reads `GET /api/seller/reviews` with product and rating filters (read-only), and `/profile` combines `ProfileForm` with a live preview from `GET /api/creators/:id` showing approved listings.
+- **Admin** — Overview reads `GET /api/admin/dashboard` and charts verified revenue/paid orders, monthly registrations and category distribution. `/users` supports role tabs, status filter, search, details, role changes (buyer/seller/admin) and block/unblock with confirmations; changing your own role refreshes the live profile. `/orders` supports search by order ID or buyer email, status tabs, details and pagination with no manual mark-paid control. `/payments` supports search/filter and shows only allowlisted, non-sensitive verification details. `/reviews` supports published/removed/all tabs, rating and text filters, details and removal through `ReasonDialog`, which requires a moderation reason before calling `PATCH /api/admin/reviews/:id/remove`.
+
+Charts use Recharts with `ResponsiveContainer`, accessible labels, formatted money tooltips, the Paper & Ink chart palette and disabled animation when `prefers-reduced-motion` is set. Dashboard types and API helpers live in `lib/dashboard.ts` and `lib/dashboard-api.ts`; shared KPI cards, status badges, chart wrappers and feedback/skeleton components live under `components/dashboard/`.
 
 ## Design
 
