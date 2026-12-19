@@ -80,6 +80,12 @@ app/
   error.tsx             Global error boundary with retry
   not-found.tsx         Custom 404
   (public)/             Header + Footer public shell
+    page.tsx            Home: hero search, asset mosaic, AI finder placeholder, real shelves, creators, reviews, CTA
+    explore/            URL-driven server search, filters, sort, pagination, loading + error states
+    product/[idOrSlug]/ Product details: gallery, pricing, seller link, order summary, reviews, purchase actions
+    creators/[id]/      Public creator storefront with approved products
+    about/ contact/     Static content pages (contact prepares a validated email draft)
+    privacy/ terms/     Legal pages
     login/              Email/password + Google sign-in
     register/           Registration with photo link or imgbb upload
     become-seller/      Seller landing page + auth-aware application panel
@@ -102,6 +108,7 @@ components/
   profile/              ProfileForm
   providers/            AuthProvider (session + live profile, refreshProfile, token refresh)
   seller/               Seller application panel, product form, image/tag/file upload controls, edit loader, My Products view
+  store/                Public storefront: product card, rating, search, explore filters/pagination, gallery, purchase actions, content blocks
   ui/                   shadcn/ui primitives styled to the design tokens (including tag-input)
 lib/
   api.ts                Fetch wrapper: bearer JWT, token cache, 401 retry
@@ -109,11 +116,21 @@ lib/
   auth-utils.ts         Safe ?next= redirect helpers
   catalog.ts            Catalog types, file type/price limits, formatters (money, dates, file size)
   catalog-api.ts        Typed API helpers for categories, seller applications and products
+  public-api.ts         Server-safe public storefront fetches (Home, Explore, product, reviews, creator)
+  explore-query.ts      URL query parsing/serialisation and pagination helpers for Explore
+  cart.ts               Local cart storage helpers for buyer selections
   uploads.ts            Image upload via imgbb proxy; direct signed private product file upload
   site.ts               Site metadata, navigation, role helpers
   types.ts              Shared API/profile types
   utils.ts              cn helper
 ```
+
+## Public storefront (Home, Explore, Product Details)
+
+- Home fetches one aggregated `GET /api/home` overview (featured, trending, recently added, featured creators, latest verified reviews and real totals). Every shelf shows a graceful empty state when the database has no matching records; nothing is hardcoded.
+- Explore fetches `GET /api/products` on the server from URL query parameters (`q`, `category`, `minPrice`, `maxPrice`, `rating`, `fileType`, `sort`, `page`, `limit`). The search field, filter bar and sort select only update the URL, so state is shareable, reload-safe and combined on the backend.
+- Product Details uses `GET /api/products/:idOrSlug` and `GET /api/products/:idOrSlug/reviews`. Guests are sent to `/login?next=/product/...` when they try to buy; only buyer accounts can add to cart. Seller names link to `/creators/:id`.
+- The AI Finder panel on Home is a deliberate placeholder until the server-side recommendation endpoint is built.
 
 ## Private product file upload (client flow)
 
