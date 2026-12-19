@@ -258,7 +258,7 @@ export default async function ProductDetailsPage({ params }: ProductPageProps) {
               </div>
             </div>
 
-            <ReviewCallout productPath={productPath} />
+            <ReviewCallout productId={product.id} productPath={productPath} />
 
             {reviews.length > 0 ? (
               <div className="space-y-4">
