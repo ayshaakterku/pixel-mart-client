@@ -1,12 +1,17 @@
 import {
+  CreditCard,
   FolderTree,
   LayoutDashboard,
   MessageSquare,
   Package,
   PlusCircle,
+  ReceiptText,
   ShoppingBag,
   Store,
+  TrendingUp,
   UserRound,
+  Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "@/lib/types";
@@ -36,8 +41,8 @@ export const dashboardNav: Record<UserRole, DashboardNavGroup[]> = {
         { label: "Overview", href: "/dashboard/buyer", icon: LayoutDashboard, exact: true },
         { label: "Purchases", href: "/dashboard/buyer/purchases", icon: ShoppingBag },
         { label: "Reviews", href: "/dashboard/buyer/reviews", icon: MessageSquare },
+        { label: "Profile", href: "/dashboard/buyer/profile", icon: UserRound },
         { label: "Become a Seller", href: "/become-seller", icon: Store, external: true },
-        { label: "Profile", href: "/profile", icon: UserRound },
       ],
     },
   ],
@@ -58,8 +63,19 @@ export const dashboardNav: Record<UserRole, DashboardNavGroup[]> = {
           icon: PlusCircle,
           exact: true,
         },
-        { label: "Profile", href: "/profile", icon: UserRound },
       ],
+    },
+    {
+      label: "Performance",
+      items: [
+        { label: "Sales", href: "/dashboard/seller/sales", icon: TrendingUp },
+        { label: "Earnings", href: "/dashboard/seller/earnings", icon: Wallet },
+        { label: "Reviews", href: "/dashboard/seller/reviews", icon: MessageSquare },
+      ],
+    },
+    {
+      label: "Account",
+      items: [{ label: "Profile", href: "/dashboard/seller/profile", icon: UserRound }],
     },
   ],
   admin: [
@@ -67,9 +83,13 @@ export const dashboardNav: Record<UserRole, DashboardNavGroup[]> = {
       label: "Marketplace",
       items: [
         { label: "Overview", href: "/dashboard/admin", icon: LayoutDashboard, exact: true },
+        { label: "Users", href: "/dashboard/admin/users", icon: Users },
         { label: "Seller Applications", href: "/dashboard/admin/sellers", icon: Store },
         { label: "Products", href: "/dashboard/admin/products", icon: Package },
         { label: "Categories", href: "/dashboard/admin/categories", icon: FolderTree },
+        { label: "Orders", href: "/dashboard/admin/orders", icon: ReceiptText },
+        { label: "Payments", href: "/dashboard/admin/payments", icon: CreditCard },
+        { label: "Reviews", href: "/dashboard/admin/reviews", icon: MessageSquare },
       ],
     },
     {
