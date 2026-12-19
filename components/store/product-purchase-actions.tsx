@@ -56,7 +56,8 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
     });
 
     if (buyNow) {
-      toast.success("Added to your cart. Checkout opens in the next step.");
+      toast.success("Added to your cart. Opening checkout…");
+      router.push("/checkout");
     } else {
       toast.success("Added to your cart.");
     }

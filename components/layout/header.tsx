@@ -32,6 +32,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useCartCount } from "@/lib/cart";
 import { roleDashboardPath, roleLabels, siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -44,11 +45,24 @@ function getInitials(name: string) {
     .join("");
 }
 
+function CartCountBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute -top-1.5 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] leading-none font-semibold text-brand-foreground shadow-paper"
+    >
+      {count > 9 ? "9+" : count}
+    </span>
+  );
+}
+
 export function Header() {
   const pathname = usePathname();
   const { user, isLoading, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const cartCount = useCartCount();
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
@@ -98,8 +112,15 @@ export function Header() {
 
         <div className="hidden items-center gap-2 md:flex">
           <Button variant="ghost" size="icon" asChild>
-            <Link href="/cart" aria-label="Cart">
+            <Link
+              href="/cart"
+              aria-label={
+                cartCount > 0 ? `Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}` : "Cart"
+              }
+              className="relative"
+            >
               <ShoppingBag className="size-[18px]" />
+              <CartCountBadge count={cartCount} />
             </Link>
           </Button>
 
@@ -182,8 +203,15 @@ export function Header() {
 
         <div className="flex items-center gap-1 md:hidden">
           <Button variant="ghost" size="icon" asChild>
-            <Link href="/cart" aria-label="Cart">
+            <Link
+              href="/cart"
+              aria-label={
+                cartCount > 0 ? `Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}` : "Cart"
+              }
+              className="relative"
+            >
               <ShoppingBag className="size-5" />
+              <CartCountBadge count={cartCount} />
             </Link>
           </Button>
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
