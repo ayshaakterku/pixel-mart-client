@@ -15,7 +15,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Reveal } from "@/components/motion/reveal";
-import { AiFinderPreview } from "@/components/store/ai-finder-preview";
+import { AiFinder } from "@/components/store/ai-finder";
 import { AssetMosaic } from "@/components/store/asset-mosaic";
 import { ProductCard } from "@/components/store/product-card";
 import { RetryButton } from "@/components/store/retry-button";
@@ -278,7 +278,7 @@ export default async function HomePage() {
       <section className="pt-12 md:pt-16">
         <div className="container-page">
           <Reveal>
-            <AiFinderPreview />
+            <AiFinder />
           </Reveal>
         </div>
       </section>
