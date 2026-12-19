@@ -33,7 +33,10 @@ export function AuthGuard({ allow = ALL_ROLES, children }: AuthGuardProps) {
       // A session without a profile means the profile request failed
       // transiently; never send a signed-in user back to Login.
       if (!hasSession) {
-        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        // Preserve query parameters (e.g. /payment/success?orderId=...) so the
+        // user returns to the intended page after signing in.
+        const search = typeof window !== "undefined" ? window.location.search : "";
+        router.replace(`/login?next=${encodeURIComponent(`${pathname}${search}`)}`);
       }
       return;
     }
