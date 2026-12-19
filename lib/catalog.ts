@@ -147,6 +147,55 @@ export type PublicProduct = {
   updatedAt: string;
 };
 
+export const PRODUCT_SORTS = ["price_asc", "price_desc", "newest", "best_selling"] as const;
+export type ProductSort = (typeof PRODUCT_SORTS)[number];
+
+export const PRODUCT_SORT_LABELS: Record<ProductSort, string> = {
+  newest: "Recently added",
+  best_selling: "Best selling",
+  price_asc: "Price: low to high",
+  price_desc: "Price: high to low",
+};
+
+export type PublicReview = {
+  id: string;
+  rating: number;
+  comment: string;
+  buyer: { id: string; name: string; image: string | null } | null;
+  product: { id: string; name: string; slug: string } | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PublicCreator = {
+  id: string;
+  name: string;
+  image: string | null;
+  bio: string | null;
+  publishedCount: number;
+  joinedAt: string;
+};
+
+export type HomeStats = {
+  approvedProducts: number;
+  activeCreators: number;
+  totalSales: number;
+};
+
+export type HomeOverview = {
+  featured: PublicProduct[];
+  trending: PublicProduct[];
+  recent: PublicProduct[];
+  creators: PublicCreator[];
+  reviews: PublicReview[];
+  stats: HomeStats;
+};
+
+export type PublicCreatorProfile = {
+  creator: PublicCreator;
+  products: PublicProduct[];
+};
+
 /** Core product fields shared by create and update payloads. */
 export type ProductCorePayload = {
   name: string;
