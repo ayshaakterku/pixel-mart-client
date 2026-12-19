@@ -1,8 +1,10 @@
 import {
   FolderTree,
   LayoutDashboard,
+  MessageSquare,
   Package,
   PlusCircle,
+  ShoppingBag,
   Store,
   UserRound,
   type LucideIcon,
@@ -32,6 +34,8 @@ export const dashboardNav: Record<UserRole, DashboardNavGroup[]> = {
       label: "Account",
       items: [
         { label: "Overview", href: "/dashboard/buyer", icon: LayoutDashboard, exact: true },
+        { label: "Purchases", href: "/dashboard/buyer/purchases", icon: ShoppingBag },
+        { label: "Reviews", href: "/dashboard/buyer/reviews", icon: MessageSquare },
         { label: "Become a Seller", href: "/become-seller", icon: Store, external: true },
         { label: "Profile", href: "/profile", icon: UserRound },
       ],
