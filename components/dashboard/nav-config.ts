@@ -1,6 +1,7 @@
 import {
   CreditCard,
   FolderTree,
+  Heart,
   LayoutDashboard,
   MessageSquare,
   Package,
@@ -41,6 +42,7 @@ export const dashboardNav: Record<UserRole, DashboardNavGroup[]> = {
         { label: "Overview", href: "/dashboard/buyer", icon: LayoutDashboard, exact: true },
         { label: "Purchases", href: "/dashboard/buyer/purchases", icon: ShoppingBag },
         { label: "Reviews", href: "/dashboard/buyer/reviews", icon: MessageSquare },
+        { label: "Wishlist", href: "/dashboard/buyer/wishlist", icon: Heart },
         { label: "Profile", href: "/dashboard/buyer/profile", icon: UserRound },
         { label: "Become a Seller", href: "/become-seller", icon: Store, external: true },
       ],
