@@ -70,15 +70,16 @@ Login redirects: by role dashboard, or back to the intended path (`?next=/produc
 
 ## 4. Cart, checkout and payment
 
-1. Cart is client-side (localStorage) and only stores product IDs + quantity (digital goods: quantity is 1). Prices shown are informational; server is the source of truth.
-2. Checkout sends only product IDs to `POST /api/orders/checkout` with Bearer token.
-3. Server loads products, ensures approved and purchasable, computes subtotal, discount, total in integer cents (USD), checks the buyer doesn't already own the product, creates a `pending` order with a unique transaction ID.
+1. Cart is reactive client-side state (`localStorage`, quantity always 1). Prices are informational; the server is the source of truth.
+2. Checkout calls `POST /api/orders/quote` (product IDs only) to show server-verified subtotal, discount and total without creating an order.
+3. `POST /api/orders/checkout` accepts only product IDs. The server loads products, requires approved and purchasable items, computes subtotal, discount and total in integer cents (USD), checks the buyer does not already own the product, creates a `pending` order with a unique `orderId` and `transactionId`.
 4. Server creates a Stripe Checkout Session (line items derived from database prices, currency `usd`, metadata `orderId`/`transactionId`) with `success_url` and `cancel_url` pointing to the client, and returns the hosted Checkout URL.
 5. Client redirects to Stripe Checkout.
 6. Stripe redirects back to the client result page and calls the Express webhook. Express verifies the webhook signature and re-fetches the Checkout Session from Stripe, checking amount, currency and metadata. On success it atomically marks the order paid once (`updateOne` with `payment.status: "pending"` guard), increments `totalSales` for each product, and the result page polls/fetches the order to confirm. Duplicate webhooks are idempotent.
 7. Webhook retries and repeated confirmation calls are idempotent: already-paid orders do not increment sales again.
-8. Payment result pages: `/payment/success`, `/payment/failed`, `/payment/cancelled` — fetch order status for the logged-in buyer and show summary + download links.
-9. Downloads: `POST /api/orders/:orderId/products/:productId/download-url` verifies auth, buyer owns order, order is paid, then issues a short-lived Supabase signed URL for the private file. Never expose the storage key.
+8. Payment result pages: `/payment/success` calls `POST /api/payments/stripe/confirm` (server re-fetches the stored session, idempotent), clears the local cart once paid and shows the order summary with download buttons; `/payment/failed` and `/payment/cancelled` show friendly recovery actions and keep the cart. Auth redirects preserve the full path and query string.
+9. Downloads: `POST /api/orders/:orderId/products/:productId/download-url` verifies auth, buyer owns order, order is paid, then issues a 120-second Supabase signed URL for the private file. Never expose the storage key.
+10. Reviews: the product page review panel and `/dashboard/buyer/reviews` use the buyer-only review eligibility/CRUD endpoints; only buyers with a paid order can create, edit or delete their own single review, and product ratings refresh from non-deleted reviews.
 
 ## 5. Dashboards
 

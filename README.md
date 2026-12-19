@@ -16,12 +16,12 @@ This repository contains the **Next.js (App Router) frontend**.
 - Seller onboarding: Become a Seller landing page with an application form, live Pending / Approved / Rejected status, rejection feedback and a pre-filled re-apply flow; approved buyers are promoted to seller automatically
 - Seller workspace: Add and edit products with thumbnails, up to six preview images, USD pricing, discounts and tags; private product files upload directly from the browser to Supabase Storage with a short-lived signed URL; My Products provides status tabs, search, pagination, details, archive and delete
 - Admin moderation: review seller applications (approve or reject with a reason), moderate products across all statuses (approve, reject with a moderated reason, archive, delete) and manage categories (create, edit, activate/deactivate, delete)
-- Buyer dashboard: purchases, secure downloads, reviews, wishlist and profile
+- Buyer dashboard: purchases, secure downloads, reviews, wishlist and profile. Phase 5 ships `/dashboard/buyer/purchases` (order history, payment/order status, details and secure downloads) and `/dashboard/buyer/reviews` (eligible paid products, create, edit and delete own verified reviews)
 - Seller dashboard: product submission with direct private uploads, products, sales, earnings, reviews and public profile
 - Admin dashboard: users, seller applications, product moderation, orders, payments, reviews and categories with aggregation-driven charts
 - Server-side search, filtering, sorting and pagination stored in URL query parameters
 - AI product recommendations rendered from the Express API
-- Stripe test-mode checkout (hosted Checkout) with Payment Success / Failed / Cancelled result pages
+- Stripe test-mode checkout (hosted Checkout) with Payment Success / Failed / Cancelled result pages, server-verified prices, idempotent confirmation and short-lived signed downloads
 - Optional features: wishlist and up-to-three-product comparison
 - Responsive, accessible "Paper & Ink Studio" design with subtle Motion animations and reduced-motion support
 - Global loading skeletons, error page with retry, and custom 404
@@ -89,26 +89,30 @@ app/
     login/              Email/password + Google sign-in
     register/           Registration with photo link or imgbb upload
     become-seller/      Seller landing page + auth-aware application panel
+    cart/               Client-side cart with live totals and server-priced checkout handoff
+    checkout/           Buyer-only server quote + Stripe Checkout launch
+    payment/            success/ (confirmation + downloads), failed/ and cancelled/ result pages
     profile/            Protected profile editor (role/status read-only)
     unauthorized/       403 page
     dashboard/          /dashboard role redirect (kept outside the dashboard shell)
   (dashboard)/          Protected dashboard shell (ink sidebar + top bar)
     layout.tsx          Wraps every dashboard route in DashboardShell
     dashboard/
-      buyer/            Buyer overview placeholder with quick links
+      buyer/            Buyer overview placeholder, purchases/ and reviews/
       seller/           Seller overview, products/, products/add/, products/[id]/edit/
       admin/            Admin overview, sellers/, products/, categories/
 components/
   admin/                Admin sellers, products and categories moderation views
   auth/                 AuthShell, LoginForm, RegisterForm, AuthGuard, AuthLoading
   brand/                Logo mark, wordmark, X/GitHub/LinkedIn icons
+  buyer/                Buyer purchases table/details and verified-review management views
   dashboard/            DashboardShell, nav config, page header, pagination bar, empty state, status badges, confirm/reason dialogs, product details dialog, RoleWelcome
   layout/               Session-aware Header, Footer
   motion/               Shared Reveal animation component
   profile/              ProfileForm
   providers/            AuthProvider (session + live profile, refreshProfile, token refresh)
   seller/               Seller application panel, product form, image/tag/file upload controls, edit loader, My Products view
-  store/                Public storefront: product card, rating, search, explore filters/pagination, gallery, purchase actions, content blocks
+  store/                Storefront: product card, rating, search, explore filters/pagination, gallery, purchase actions, cart/checkout/payment views, download button, verified review panel + form, content blocks
   ui/                   shadcn/ui primitives styled to the design tokens (including tag-input)
 lib/
   api.ts                Fetch wrapper: bearer JWT, token cache, 401 retry
@@ -118,7 +122,11 @@ lib/
   catalog-api.ts        Typed API helpers for categories, seller applications and products
   public-api.ts         Server-safe public storefront fetches (Home, Explore, product, reviews, creator)
   explore-query.ts      URL query parsing/serialisation and pagination helpers for Explore
-  cart.ts               Local cart storage helpers for buyer selections
+  cart.ts               Reactive local cart store (localStorage + useSyncExternalStore) and helpers
+  orders.ts             Order, payment and quote types plus status labels
+  orders-api.ts         Typed buyer order, checkout, confirmation and download API helpers
+  reviews-api.ts        Typed verified-purchase review eligibility and CRUD helpers
+  use-is-client.ts      SSR-safe hydration flag for browser-only state
   uploads.ts            Image upload via imgbb proxy; direct signed private product file upload
   site.ts               Site metadata, navigation, role helpers
   types.ts              Shared API/profile types
@@ -131,6 +139,15 @@ lib/
 - Explore fetches `GET /api/products` on the server from URL query parameters (`q`, `category`, `minPrice`, `maxPrice`, `rating`, `fileType`, `sort`, `page`, `limit`). The search field, filter bar and sort select only update the URL, so state is shareable, reload-safe and combined on the backend.
 - Product Details uses `GET /api/products/:idOrSlug` and `GET /api/products/:idOrSlug/reviews`. Guests are sent to `/login?next=/product/...` when they try to buy; only buyer accounts can add to cart. Seller names link to `/creators/:id`.
 - The AI Finder panel on Home is a deliberate placeholder until the server-side recommendation endpoint is built.
+
+## Cart, checkout, payments and verified reviews
+
+- **Cart** (`/cart`) is stored in `localStorage` as product selections with quantity one. The header badge updates live in the current tab and across tabs. Prices shown in the cart are informational; the server recalculates every line from MongoDB at checkout.
+- **Product purchase actions**: Buy Now adds the item and navigates to `/checkout`; Add to Cart stays on the product page. Guests are sent to `/login?next=/product/...` and return to the product; only active buyer accounts can purchase.
+- **Checkout** (`/checkout`, buyer-only) calls `POST /api/orders/quote` with product IDs only (never price/total fields) to display the server-verified order summary. Paying calls `POST /api/orders/checkout`, which creates the pending order and hosted Stripe Checkout Session; the browser is redirected to Stripe.
+- **Payment result pages** (`/payment/success`, `/payment/failed`, `/payment/cancelled`) are buyer-only and preserve their `orderId` query parameter through login. The success page calls `POST /api/payments/stripe/confirm`; the server re-fetches the stored session from Stripe (the client never sends a trusted session ID), marks the order paid idempotently and the page clears the cart, shows the order summary and offers secure downloads. Failed and cancelled pages call the user-facing cancel endpoint when an order exists, and keep the cart for another attempt.
+- **Secure downloads** call `POST /api/orders/:orderId/products/:productId/download-url` for a paid item and open the 120-second signed Supabase URL. The private `fileKey` is never exposed. If Stripe or Supabase is not configured the server replies with a clear 503 message shown in the UI.
+- **Verified reviews**: the product page review panel checks `GET /api/reviews/eligibility?productId=...`. Eligible buyers write a star rating and comment; existing reviews can be edited or deleted inline; the product page refreshes so new verified reviews and ratings appear. `/dashboard/buyer/reviews` lists eligible paid products and all own reviews with create/edit/delete dialogs. Reviews remain one per buyer per product and require a paid order.
 
 ## Private product file upload (client flow)
 
