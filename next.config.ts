@@ -6,11 +6,10 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
   images: {
-    // Sellers provide direct https links (or imgBB URLs) for thumbnails/previews.
-    remotePatterns: [
-      { protocol: "https", hostname: "**" },
-      { protocol: "http", hostname: "localhost" },
-    ],
+    // Creators may save arbitrary https image links (direct link or imgBB), so
+    // load them straight from the browser instead of proxying through Next's
+    // optimizer (which would otherwise need an over-broad remote allowlist).
+    unoptimized: true,
   },
   async rewrites() {
     return [
