@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ApiError, clearTokenCache, getMyProfile } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { clearCart } from "@/lib/cart";
 import type { PublicUser } from "@/lib/types";
 
 type AuthContextValue = {
@@ -67,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             toast.error(error.message);
           }
           clearTokenCache();
+          clearCart();
           await authClient.signOut().catch(() => undefined);
           if (cancelled) return;
           setProfile(null);
@@ -122,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           toast.error(error.message);
         }
         clearTokenCache();
+        clearCart();
         await authClient.signOut().catch(() => undefined);
         setProfile(null);
         setProfileFor(sessionUserId);
@@ -138,6 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       toast.error(error.message ?? "Could not sign you out. Please try again.");
       return;
     }
+    clearCart();
     setProfile(null);
     setProfileFor(null);
     blockedNotifiedFor.current = null;

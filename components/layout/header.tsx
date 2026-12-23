@@ -63,6 +63,7 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const cartCount = useCartCount();
+  const canUseCart = user?.role === "buyer";
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
@@ -111,18 +112,22 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Button variant="ghost" size="icon" asChild>
-            <Link
-              href="/cart"
-              aria-label={
-                cartCount > 0 ? `Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}` : "Cart"
-              }
-              className="relative"
-            >
-              <ShoppingBag className="size-[18px]" />
-              <CartCountBadge count={cartCount} />
-            </Link>
-          </Button>
+          {canUseCart ? (
+            <Button variant="ghost" size="icon" asChild>
+              <Link
+                href="/cart"
+                aria-label={
+                  cartCount > 0
+                    ? `Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}`
+                    : "Cart"
+                }
+                className="relative"
+              >
+                <ShoppingBag className="size-[18px]" />
+                <CartCountBadge count={cartCount} />
+              </Link>
+            </Button>
+          ) : null}
 
           {isLoading ? (
             <div className="flex items-center gap-2" aria-hidden="true">
@@ -202,18 +207,22 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-1 md:hidden">
-          <Button variant="ghost" size="icon" asChild>
-            <Link
-              href="/cart"
-              aria-label={
-                cartCount > 0 ? `Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}` : "Cart"
-              }
-              className="relative"
-            >
-              <ShoppingBag className="size-5" />
-              <CartCountBadge count={cartCount} />
-            </Link>
-          </Button>
+          {canUseCart ? (
+            <Button variant="ghost" size="icon" asChild>
+              <Link
+                href="/cart"
+                aria-label={
+                  cartCount > 0
+                    ? `Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}`
+                    : "Cart"
+                }
+                className="relative"
+              >
+                <ShoppingBag className="size-5" />
+                <CartCountBadge count={cartCount} />
+              </Link>
+            </Button>
+          ) : null}
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Open menu">

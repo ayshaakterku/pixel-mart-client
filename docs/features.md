@@ -78,7 +78,7 @@ Login redirects: by role dashboard, or back to the intended path (`?next=/produc
 
 ## 4. Cart, checkout and payment
 
-1. Cart is reactive client-side state (`localStorage`, quantity always 1). Prices are informational; the server is the source of truth.
+1. Cart is reactive client-side state (`localStorage`, quantity always 1). Prices are informational; the server is the source of truth. Only logged-in buyers can add products to a cart or proceed to checkout: `/cart` and `/checkout` are guarded for the buyer role, the header cart link is shown only to buyers, and logout/blocked-session cleanup clears the local cart.
 2. Checkout calls `POST /api/orders/quote` (product IDs only) to show server-verified subtotal, discount and total without creating an order.
 3. `POST /api/orders/checkout` accepts only product IDs. The server loads products, requires approved and purchasable items, computes subtotal, discount and total in integer cents (USD), checks the buyer does not already own the product, creates a `pending` order with a unique `orderId` and `transactionId`.
 4. Server creates a Stripe Checkout Session (line items derived from database prices, currency `usd`, metadata `orderId`/`transactionId`) with `success_url` and `cancel_url` pointing to the client, and returns the hosted Checkout URL.

@@ -51,9 +51,9 @@ export function CartView() {
         <p className="eyebrow">Your selection</p>
         <h1 className="page-title">Cart</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Digital products are delivered instantly, so every item is quantity one. Prices shown here
-          are a guide &mdash; the server recalculates your final order from the live catalog at
-          checkout.
+          Digital products are delivered instantly, so every item is quantity one. Only signed-in
+          buyer accounts can keep a cart and proceed to checkout. Prices shown here are a guide
+          &mdash; the server recalculates your final order from the live catalog at checkout.
         </p>
       </div>
 
@@ -77,7 +77,7 @@ export function CartView() {
         <StoreEmptyState
           icon={ShoppingBag}
           title="Your cart is empty"
-          description="Browse the marketplace and add templates, UI kits, code, graphics or guides to your cart. Only buyer accounts can complete a purchase."
+          description="Browse the marketplace and add templates, UI kits, code, graphics or guides to your buyer cart. Only logged-in buyer accounts can add products and proceed to checkout."
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button asChild>
@@ -226,8 +226,8 @@ export function CartView() {
 
               <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
                 <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-moss" />
-                Payments are handled on Stripe&apos;s hosted checkout. Only buyer accounts can
-                complete a purchase.
+                Checkout is available only to signed-in buyer accounts. Payments are handled on
+                Stripe&apos;s hosted checkout.
               </p>
             </section>
           </aside>
