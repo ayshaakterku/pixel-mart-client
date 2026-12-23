@@ -4,7 +4,7 @@
 
 This repository contains the **Next.js (App Router) frontend**.
 
-- **Live site:** _to be added after deployment_
+- **Live site:** _To be added after deployment (replace with the production Vercel URL)_
 - **API repository:** `../server` (Express + TypeScript + MongoDB)
 - **Design specification:** `docs/design.md` (Paper & Ink Studio)
 - **Feature map:** `docs/features.md`
@@ -37,9 +37,10 @@ This repository contains the **Next.js (App Router) frontend**.
 | `better-auth` | Authentication client (email/password, Google, JWT plugin) |
 | `recharts` | Dashboard charts |
 | `sonner` | Toast notifications |
-| `react-hook-form`, `@hookform/resolvers` | Form state and validation |
+| `react-hook-form`, `@hookform/resolvers`, `zod` | Form state, schema validation and typed inputs |
 | `next-themes` | Theme helper used by UI primitives |
 | `eslint`, `eslint-config-next` | Linting |
+| `babel-plugin-react-compiler` (dev, with `reactCompiler: true`) | React Compiler optimisation during builds |
 
 ## Getting started
 
@@ -190,4 +191,11 @@ The approved direction is **Paper & Ink Studio**: warm paper surfaces, ink-charc
 
 ## Deployment (Vercel)
 
-Set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SITE_URL` in the Vercel project, then deploy with the default Next.js build settings. The Express API must allow the exact client origin with credentials in CORS. Because `/api/auth/*` is rewritten to the Express server, set `BETTER_AUTH_URL` on the server to the deployed client URL and add `<client-url>/api/auth/callback/google` as an authorized Google OAuth redirect URI.
+1. Deploy the `server/` repository first and note its public URL (for example `https://pixelmart-api.vercel.app`). Create the MongoDB Atlas database, private Supabase bucket, Stripe webhook, Google OAuth client and imgBB/AI keys as described in `server/README.md`.
+2. Import the `client/` repository into Vercel. Keep the default Next.js settings: root directory `client/`, install `npm install`, build `npm run build`, output handled by Next.js. Node.js 20+ is recommended.
+3. Add the environment variables in **Project → Settings → Environment Variables** for Production (and Preview if used):
+   - `NEXT_PUBLIC_API_URL` = the deployed Express API URL from step 1, with no trailing slash.
+   - `NEXT_PUBLIC_SITE_URL` = the deployed client URL, with no trailing slash.
+4. On the server project, set `CLIENT_URL` to this deployed client origin (exact origin, no trailing slash) and `BETTER_AUTH_URL` to the same client origin so Better Auth cookies and JWT issuer/audience match. Add `<client-url>/api/auth/callback/google` as an authorized Google OAuth redirect URI.
+5. Redeploy the client after any `NEXT_PUBLIC_*` change (they are inlined at build time). The Next.js rewrite proxies `/api/auth/*` to the Express server so Better Auth cookies stay first-party; no extra Vercel rewrites or `vercel.json` are needed for the client.
+6. Smoke-test the production deployment: open the home page, reload `/explore`, a product page, `/login` and a protected dashboard route while signed in (the session must survive reloads), then run a Stripe test checkout end to end and confirm `/api/health` on the API.
