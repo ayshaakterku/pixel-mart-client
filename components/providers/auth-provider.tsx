@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ApiError, clearTokenCache, getMyProfile } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
@@ -21,6 +21,8 @@ type AuthContextValue = {
   user: PublicUser | null;
   /** True while the session or profile is still loading (prevents premature redirects). */
   isLoading: boolean;
+  /** True while a user-initiated sign-out and its home redirect are in progress. */
+  isSigningOut: boolean;
   /** True when Better Auth has a session, even if the profile fetch failed. */
   hasSession: boolean;
   isAuthenticated: boolean;
@@ -40,12 +42,29 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { data: session, isPending } = authClient.useSession();
   const sessionUserId = session?.user?.id ?? null;
 
   const [profile, setProfile] = useState<PublicUser | null>(null);
   const [profileFor, setProfileFor] = useState<string | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const blockedNotifiedFor = useRef<string | null>(null);
+  const previousPathname = useRef(pathname);
+
+  // Any completed route change ends the sign-out transition state.
+  useEffect(() => {
+    if (previousPathname.current !== pathname) {
+      previousPathname.current = pathname;
+      setIsSigningOut(false);
+    }
+  }, [pathname]);
+
+  const goHomeAfterSignOut = useCallback(() => {
+    router.replace("/");
+    router.refresh();
+    if (pathname === "/") setIsSigningOut(false);
+  }, [router, pathname]);
 
   useEffect(() => {
     if (isPending || !sessionUserId || profileFor === sessionUserId) return;
@@ -67,12 +86,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             blockedNotifiedFor.current = userId;
             toast.error(error.message);
           }
+          setIsSigningOut(true);
           clearTokenCache();
           clearCart();
           await authClient.signOut().catch(() => undefined);
-          if (cancelled) return;
           setProfile(null);
           setProfileFor(userId);
+          goHomeAfterSignOut();
           return;
         }
 
@@ -92,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [isPending, sessionUserId, profileFor]);
+  }, [isPending, sessionUserId, profileFor, goHomeAfterSignOut]);
 
   const needsProfile = Boolean(sessionUserId) && profileFor !== sessionUserId;
   const isLoading = isPending || needsProfile;
@@ -123,21 +143,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           blockedNotifiedFor.current = sessionUserId;
           toast.error(error.message);
         }
+        setIsSigningOut(true);
         clearTokenCache();
         clearCart();
         await authClient.signOut().catch(() => undefined);
         setProfile(null);
         setProfileFor(sessionUserId);
+        goHomeAfterSignOut();
         return null;
       }
       throw error;
     }
-  }, [sessionUserId]);
+  }, [sessionUserId, goHomeAfterSignOut]);
 
   const signOut = useCallback(async () => {
+    setIsSigningOut(true);
     clearTokenCache();
     const { error } = await authClient.signOut();
     if (error) {
+      setIsSigningOut(false);
       toast.error(error.message ?? "Could not sign you out. Please try again.");
       return;
     }
@@ -146,14 +170,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfileFor(null);
     blockedNotifiedFor.current = null;
     toast.success("You have been signed out.");
-    router.push("/");
-    router.refresh();
-  }, [router]);
+    goHomeAfterSignOut();
+  }, [goHomeAfterSignOut]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user: sessionUserId && profileFor === sessionUserId ? profile : null,
       isLoading,
+      isSigningOut,
       hasSession: Boolean(sessionUserId),
       isAuthenticated: Boolean(sessionUserId && profile),
       setUser,
@@ -161,7 +185,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshProfile,
       signOut,
     }),
-    [sessionUserId, profile, profileFor, isLoading, setUser, setWishlist, refreshProfile, signOut],
+    [
+      sessionUserId,
+      profile,
+      profileFor,
+      isLoading,
+      isSigningOut,
+      setUser,
+      setWishlist,
+      refreshProfile,
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

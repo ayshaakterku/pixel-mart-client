@@ -21,13 +21,13 @@ const ALL_ROLES: UserRole[] = ["buyer", "seller", "admin"];
  * redirect, so a logged-in user is never bounced to Login on page reload.
  */
 export function AuthGuard({ allow = ALL_ROLES, children }: AuthGuardProps) {
-  const { user, isLoading, hasSession } = useAuth();
+  const { user, isLoading, hasSession, isSigningOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const allowKey = allow.join(",");
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || isSigningOut) return;
 
     if (!user) {
       // A session without a profile means the profile request failed
@@ -44,7 +44,13 @@ export function AuthGuard({ allow = ALL_ROLES, children }: AuthGuardProps) {
     if (!allowKey.split(",").includes(user.role)) {
       router.replace("/unauthorized");
     }
-  }, [isLoading, user, hasSession, allowKey, router, pathname]);
+  }, [isLoading, isSigningOut, user, hasSession, allowKey, router, pathname]);
+
+  // A user-initiated sign-out redirects to Home; never race it with a redirect
+  // from the protected page they are leaving.
+  if (isSigningOut) {
+    return <AuthLoading label="Signing out…" />;
+  }
 
   if (isLoading) {
     return <AuthLoading />;
