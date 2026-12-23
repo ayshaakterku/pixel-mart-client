@@ -24,7 +24,7 @@ This repository contains the **Next.js (App Router) frontend**.
 - Stripe test-mode checkout (hosted Checkout) with Payment Success / Failed / Cancelled result pages, server-verified prices, idempotent confirmation and short-lived signed downloads
 - Optional features: buyer wishlist page (`/dashboard/buyer/wishlist`) and side-by-side comparison of up to three approved products (`/compare`) with a floating selection tray
 - Responsive, accessible "Paper & Ink Studio" design with subtle Motion animations and reduced-motion support
-- Global loading skeletons, error page with retry, and custom 404
+- Global loading skeletons, route error boundary plus root `global-error.tsx` with retry, and custom 404
 
 ## Tech stack & npm packages
 
@@ -78,7 +78,8 @@ app/
   layout.tsx            Root layout: fonts, metadata, AuthProvider, tooltip + toast providers
   globals.css           Paper & Ink design tokens (Tailwind v4 @theme)
   loading.tsx           Global skeleton loader
-  error.tsx             Global error boundary with retry
+  error.tsx             Route error boundary with retry
+  global-error.tsx      Root-layout error boundary with retry (own html/body + styles)
   not-found.tsx         Custom 404
   (public)/             Header + Footer public shell
     page.tsx            Home: hero search, asset mosaic, live AI Finder, real shelves, creators, reviews, CTA
@@ -153,7 +154,7 @@ lib/
 - **Cart** (`/cart`) and **Checkout** (`/checkout`) are buyer-only routes: guests are sent to Login and returned afterwards, while sellers/admins are sent to Unauthorized. The header cart link is shown only to logged-in buyers. Cart items live in `localStorage` with quantity one and are cleared on logout or when a blocked session is ended. The header badge updates live in the current tab and across tabs. Prices shown in the cart are informational; the server recalculates every line from MongoDB at checkout.
 - **Product purchase actions**: Buy Now adds the item and navigates to `/checkout`; Add to Cart stays on the product page. Guests are sent to `/login?next=/product/...` and return to the product; only active buyer accounts can add items to the cart or proceed to checkout.
 - **Checkout** (`/checkout`, buyer-only) calls `POST /api/orders/quote` with product IDs only (never price/total fields) to display the server-verified order summary. Paying calls `POST /api/orders/checkout`, which creates the pending order and hosted Stripe Checkout Session; the browser is redirected to Stripe.
-- **Payment result pages** (`/payment/success`, `/payment/failed`, `/payment/cancelled`) are buyer-only and preserve their `orderId` query parameter through login. The success page calls `POST /api/payments/stripe/confirm`; the server re-fetches the stored session from Stripe (the client never sends a trusted session ID), marks the order paid idempotently and the page clears the cart, shows the order summary and offers secure downloads. Failed and cancelled pages call the user-facing cancel endpoint when an order exists, and keep the cart for another attempt.
+- **Payment result pages** (`/payment/success`, `/payment/failed`, `/payment/cancelled`) are buyer-only and preserve their `orderId` query parameter through login. Stripe's Checkout `success_url` points to Express `GET /api/payments/stripe/return`: Express re-fetches the session from Stripe, verifies it against the order, marks the order paid idempotently and answers with HTTP 303 to the client success page. The client success page also calls `POST /api/payments/stripe/confirm` for polling delayed payments; the server re-fetches the stored session (the client never sends a trusted session ID), marks the order paid idempotently and the page clears the cart, shows the order summary and offers secure downloads. The failed page only reloads the order and never calls cancel; the cancelled page calls `POST /api/orders/:orderId/cancel` so a pending order is cancelled (or redirected to Success if Stripe already shows it paid). Failed and cancelled pages keep the cart for another attempt.
 - **Secure downloads** call `POST /api/orders/:orderId/products/:productId/download-url` for a paid item and open the 120-second signed Supabase URL. The private `fileKey` is never exposed. If Stripe or Supabase is not configured the server replies with a clear 503 message shown in the UI.
 - **Verified reviews**: the product page review panel checks `GET /api/reviews/eligibility?productId=...`. Eligible buyers write a star rating and comment; existing reviews can be edited or deleted inline; the product page refreshes so new verified reviews and ratings appear. `/dashboard/buyer/reviews` lists eligible paid products and all own reviews with create/edit/delete dialogs. Reviews remain one per buyer per product and require a paid order.
 
