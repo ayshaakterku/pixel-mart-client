@@ -4,7 +4,8 @@
 
 This repository contains the **Next.js (App Router) frontend**.
 
-- **Live site:** _To be added after deployment (replace with the production Vercel URL)_
+- **Live site:** https://pixelmart-client-opal.vercel.app
+- **Live API:** https://pixelmart-server-rosy.vercel.app (health check: `/api/health`)
 - **API repository:** `../server` (Express + TypeScript + MongoDB)
 - **Design specification:** `docs/design.md` (Paper & Ink Studio)
 - **Feature map:** `docs/features.md`
@@ -56,8 +57,8 @@ Open http://localhost:3000. The Express API is expected at `NEXT_PUBLIC_API_URL`
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | yes | Base URL of the Express API (no trailing slash). Also used by the Next.js rewrite that proxies `/api/auth/*` to Express so Better Auth cookies are first-party |
-| `NEXT_PUBLIC_SITE_URL` | no | Public client URL used for metadata |
+| `NEXT_PUBLIC_API_URL` | yes | Base URL of the Express API (no trailing slash). Also used at build time by the Next.js rewrite that proxies `/api/auth/*` to Express so Better Auth cookies are first-party. Vercel builds fail fast if this is missing or points to `localhost` |
+| `NEXT_PUBLIC_SITE_URL` | no | Public client origin used for metadata and share links (no trailing slash). Falls back to the Vercel production host on Vercel and `http://localhost:3000` locally |
 
 No secrets belong in `NEXT_PUBLIC_*` variables. Supabase, Stripe, imgBB and AI keys live only in the server environment.
 
@@ -192,11 +193,11 @@ The approved direction is **Paper & Ink Studio**: warm paper surfaces, ink-charc
 
 ## Deployment (Vercel)
 
-1. Deploy the `server/` repository first and note its public URL (for example `https://pixelmart-api.vercel.app`). Create the MongoDB Atlas database, private Supabase bucket, Stripe webhook, Google OAuth client and imgBB/AI keys as described in `server/README.md`.
-2. Import the `client/` repository into Vercel. Keep the default Next.js settings: root directory `client/`, install `npm install`, build `npm run build`, output handled by Next.js. Node.js 20+ is recommended.
+1. Deploy the `server/` repository first and note its public URL (live: `https://pixelmart-server-rosy.vercel.app`). Create the MongoDB Atlas database, private Supabase bucket, Stripe webhook, Google OAuth client and imgBB/AI keys as described in `server/README.md`.
+2. Import the `client/` repository into Vercel and keep the Next.js defaults: root directory `client/`, install `npm install`, build `npm run build`, Node.js 20.9+ (the project declares `engines.node`), output handled by Next.js. No `vercel.json`, output directory override or custom rewrites are needed. If you create the project with `vercel project create` and deploy through the CLI, set the preset explicitly with `vercel project update --framework nextjs` — CLI-created projects default to "Other" and fail with `No Output Directory named "public"`.
 3. Add the environment variables in **Project → Settings → Environment Variables** for Production (and Preview if used):
-   - `NEXT_PUBLIC_API_URL` = the deployed Express API URL from step 1, with no trailing slash.
-   - `NEXT_PUBLIC_SITE_URL` = the deployed client URL, with no trailing slash.
-4. On the server project, set `CLIENT_URL` to this deployed client origin (exact origin, no trailing slash) and `BETTER_AUTH_URL` to the same client origin so Better Auth cookies and JWT issuer/audience match. Add `<client-url>/api/auth/callback/google` as an authorized Google OAuth redirect URI.
-5. Redeploy the client after any `NEXT_PUBLIC_*` change (they are inlined at build time). The Next.js rewrite proxies `/api/auth/*` to the Express server so Better Auth cookies stay first-party; no extra Vercel rewrites or `vercel.json` are needed for the client.
+   - `NEXT_PUBLIC_API_URL` = `https://pixelmart-server-rosy.vercel.app` (or your own deployed Express API URL), with no trailing slash. Vercel builds stop with a clear error if this is missing or still points to `localhost`, because the `/api/auth/*` rewrite is compiled at build time.
+   - `NEXT_PUBLIC_SITE_URL` = `https://pixelmart-client-opal.vercel.app` (your deployed client origin), with no trailing slash.
+4. On the server project, set `CLIENT_URL` and `BETTER_AUTH_URL` to this deployed client origin (exact origin, no trailing slash) so CORS, Better Auth cookies and JWT issuer/audience match, then redeploy the server. Add `<client-url>/api/auth/callback/google` (live: `https://pixelmart-client-opal.vercel.app/api/auth/callback/google`) as an authorized Google OAuth redirect URI, and create the Stripe webhook at `https://pixelmart-server-rosy.vercel.app/api/payments/stripe/webhook` with the events listed in `server/README.md`.
+5. Redeploy the client after any `NEXT_PUBLIC_*` change (they are inlined at build time). The Next.js rewrite proxies `/api/auth/*` to the Express server so Better Auth cookies stay first-party; no extra Vercel rewrites are needed for the client.
 6. Smoke-test the production deployment: open the home page, reload `/explore`, a product page, `/login` and a protected dashboard route while signed in (the session must survive reloads), then run a Stripe test checkout end to end and confirm `/api/health` on the API.
