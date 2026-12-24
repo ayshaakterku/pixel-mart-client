@@ -1,9 +1,20 @@
+const vercelProductionUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : undefined;
+
+/** Public client origin without a trailing slash. Falls back to Vercel's production host when unset. */
+export const siteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+  vercelProductionUrl ||
+  "http://localhost:3000"
+).replace(/\/+$/, "");
+
 export const siteConfig = {
   name: "PixelMart",
   tagline: "A curated marketplace for digital craft.",
   description:
     "PixelMart is a multi-vendor marketplace where independent creators sell website templates, UI kits, source code, graphics, e-books and presentation templates — with secure checkout and instant downloads.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  url: siteUrl,
   contact: {
     email: "hello@pixelmart.market",
     phone: "+880 1700 000000",
