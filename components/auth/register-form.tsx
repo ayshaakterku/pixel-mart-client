@@ -293,7 +293,7 @@ export function RegisterForm() {
           <Input
             id="register-name"
             autoComplete="name"
-            placeholder="Ayesha Rahman"
+            placeholder="Aysha Akter"
             aria-invalid={errors.name ? "true" : undefined}
             aria-describedby={errors.name ? "register-name-error" : undefined}
             {...register("name")}
