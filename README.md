@@ -14,6 +14,7 @@ This repository contains the **Next.js (App Router) frontend**.
 
 - Public storefront: Home, Explore Products, Product Details, Become a Seller, About, Contact, Privacy Policy, Terms & Conditions
 - Better Auth authentication (email/password + Google) with role-aware navigation and protected routes; registration lets you choose a Buyer or Seller path — Seller intent creates a secure buyer account first and takes you straight to the seller application, switching to Seller only after admin approval
+- Password recovery: "Forgot password?" on Login opens `/forgot-password` (emails a one-time reset link through the server) and `/reset-password` validates the token from the link, enforces the password policy, handles expired/invalid links and confirms the change before sending you back to Login
 - Seller onboarding: Become a Seller landing page with an application form, live Pending / Approved / Rejected status, rejection feedback and a pre-filled re-apply flow; approved buyers are promoted to seller automatically
 - Seller workspace: Add and edit products with thumbnails, up to six preview images, USD pricing, discounts and tags; private product files upload directly from the browser to Supabase Storage with a short-lived signed URL; My Products provides status tabs, search, pagination, details, archive and delete
 - Admin moderation: review seller applications (approve or reject with a reason), moderate products across all statuses (approve, reject with a moderated reason, archive, delete) and manage categories (create, edit, activate/deactivate, delete)
@@ -90,8 +91,10 @@ app/
     creators/[id]/      Public creator storefront with approved products
     about/ contact/     Static content pages (contact prepares a validated email draft)
     privacy/ terms/     Legal pages
-    login/              Email/password + Google sign-in
+    login/              Email/password + Google sign-in (with Forgot password? link)
     register/           Registration with photo link or imgbb upload
+    forgot-password/    Request a one-time password reset link by email
+    reset-password/     Choose a new password from the emailed link (?token=...)
     become-seller/      Seller landing page + auth-aware application panel
     cart/               Client-side cart with live totals and server-priced checkout handoff
     checkout/           Buyer-only server quote + Stripe Checkout launch
@@ -107,7 +110,7 @@ app/
       admin/            Admin overview, users/, sellers/, products/, categories/, orders/, payments/ and reviews/
 components/
   admin/                Admin overview, users, seller applications, product moderation, categories, orders, payments and review moderation views
-  auth/                 AuthShell, LoginForm, RegisterForm (Buyer/Seller intent), AuthGuard, AuthLoading
+  auth/                 AuthShell, LoginForm, RegisterForm (Buyer/Seller intent), ForgotPasswordForm, ResetPasswordForm, AuthGuard, AuthLoading
   brand/                Logo mark, wordmark, X/GitHub/LinkedIn icons
   buyer/                Buyer overview, purchases table/details, verified-review management and wishlist views
   dashboard/            DashboardShell, nav config, page header, pagination bar, empty state, status badges, confirm/reason dialogs, product details dialog, stat cards, feedback/skeletons and Recharts chart components

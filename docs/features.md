@@ -26,7 +26,9 @@ Rules:
 4. Express verifies the JWT signature and claims against Better Auth's JWKS endpoint (`/api/auth/jwks`), then loads the user from the `users` collection to read the live `role` and `status`.
 5. Client session state comes from Better Auth (`useSession`); protected routes show a skeleton while the session is loading so a logged-in user is never redirected to Login on reload.
 
-Registration validation: name, email, photo URL optional (direct link or imgbb upload), password min 6 chars with at least one uppercase and one lowercase. No email verification, no forgot-password.
+Registration validation: name, email, photo URL optional (direct link or imgbb upload), password min 6 chars with at least one uppercase and one lowercase. No email verification.
+
+Password recovery: Login links to `/forgot-password`, which calls Better Auth `requestPasswordReset` with `redirectTo=<origin>/reset-password` and shows a generic confirmation (no account enumeration). The emailed link is a single-use Better Auth token valid for 60 minutes; it redirects to `/reset-password?token=...`, where the user sets a new password matching the same policy. Invalid, used or expired links (`?error=INVALID_TOKEN`, missing token, or a 400 from reset) show a "request a new link" state. A successful reset revokes other sessions and links back to Login. No email verification is implemented.
 
 Registration intent: the form offers **Buyer** and **Seller** options (also preselected by `/register?intent=seller`). Both create a normal `buyer` account because role is never accepted from registration; choosing Seller redirects the new user straight to the `/become-seller#apply` application (Google sign-up lands on `/become-seller`). The role changes to `seller` only after an admin approves the submitted application.
 
