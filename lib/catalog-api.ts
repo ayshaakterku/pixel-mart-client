@@ -195,6 +195,14 @@ export async function archiveMyProduct(id: string): Promise<SellerProduct> {
   return response.data.product;
 }
 
+export async function restoreMyProduct(id: string): Promise<SellerProduct> {
+  const response = await apiFetch<{ product: SellerProduct }>(
+    `/api/seller/products/${id}/restore`,
+    { method: "POST" },
+  );
+  return response.data.product;
+}
+
 export async function deleteMyProduct(id: string): Promise<void> {
   await apiFetch<{ id: string }>(`/api/seller/products/${id}`, { method: "DELETE" });
 }
@@ -241,6 +249,14 @@ export async function rejectAdminProduct(id: string, reason: string): Promise<Ad
 export async function archiveAdminProduct(id: string): Promise<AdminProduct> {
   const response = await apiFetch<{ product: AdminProduct }>(
     `/api/admin/products/${id}/archive`,
+    { method: "PATCH" },
+  );
+  return response.data.product;
+}
+
+export async function restoreAdminProduct(id: string): Promise<AdminProduct> {
+  const response = await apiFetch<{ product: AdminProduct }>(
+    `/api/admin/products/${id}/restore`,
     { method: "PATCH" },
   );
   return response.data.product;

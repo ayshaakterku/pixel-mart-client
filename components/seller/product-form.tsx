@@ -251,7 +251,8 @@ export function ProductForm({ mode, product }: ProductFormProps) {
       <div className="surface-card space-y-3 p-6">
         <h2 className="font-display text-xl font-semibold">This product is archived</h2>
         <p className="text-sm text-muted-foreground">
-          Archived products cannot be edited or resubmitted. You can still view it in My Products.
+          Archived products cannot be edited or resubmitted. Unarchive it from My Products first if
+          you want to make changes.
         </p>
         <Button variant="outline" asChild>
           <Link href="/dashboard/seller/products">Back to My Products</Link>

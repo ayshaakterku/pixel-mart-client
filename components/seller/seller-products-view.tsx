@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  ArchiveRestore,
   Eye,
   Package,
   Pencil,
@@ -44,6 +45,7 @@ import {
   archiveMyProduct,
   deleteMyProduct,
   getMyProducts,
+  restoreMyProduct,
 } from "@/lib/catalog-api";
 import type { PaginationMeta } from "@/lib/types";
 
@@ -77,7 +79,7 @@ export function SellerProductsView() {
 
   const [detailsProduct, setDetailsProduct] = useState<SellerProduct | null>(null);
   const [confirm, setConfirm] = useState<{
-    type: "archive" | "delete";
+    type: "archive" | "restore" | "delete";
     product: SellerProduct;
   } | null>(null);
 
@@ -151,13 +153,20 @@ export function SellerProductsView() {
       if (type === "archive") {
         await archiveMyProduct(product.id);
         toast.success("Product archived");
+      } else if (type === "restore") {
+        await restoreMyProduct(product.id);
+        toast.success("Product unarchived");
       } else {
         await deleteMyProduct(product.id);
         toast.success("Product deleted");
       }
       setConfirm(null);
       if (detailsProduct?.id === product.id) setDetailsProduct(null);
-      if (items.length === 1 && page > 1) {
+      const leavesCurrentFilter =
+        type === "delete" ||
+        (type === "archive" && statusFilter !== "all" && statusFilter !== "archived") ||
+        (type === "restore" && statusFilter === "archived");
+      if (leavesCurrentFilter && items.length === 1 && page > 1) {
         setPage(page - 1);
       } else {
         setReloadKey((value) => value + 1);
@@ -168,7 +177,9 @@ export function SellerProductsView() {
           error,
           type === "archive"
             ? "Could not archive the product."
-            : "Could not delete the product.",
+            : type === "restore"
+              ? "Could not unarchive the product."
+              : "Could not delete the product.",
         ),
       );
     }
@@ -375,7 +386,17 @@ export function SellerProductsView() {
                                 <Archive className="size-4" />
                               </Button>
                             </>
-                          ) : null}
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Unarchive ${product.name}`}
+                              title="Unarchive product"
+                              onClick={() => setConfirm({ type: "restore", product })}
+                            >
+                              <ArchiveRestore className="size-4" />
+                            </Button>
+                          )}
                           {product.totalSales === 0 ? (
                             <Button
                               variant="ghost"
@@ -426,13 +447,25 @@ export function SellerProductsView() {
         onOpenChange={(open) => {
           if (!open) setConfirm(null);
         }}
-        title={confirm?.type === "archive" ? "Archive this product?" : "Delete this product?"}
+        title={
+          confirm?.type === "archive"
+            ? "Archive this product?"
+            : confirm?.type === "restore"
+              ? "Unarchive this product?"
+              : "Delete this product?"
+        }
         description={
           confirm?.type === "archive" ? (
             <>
               <span className="font-medium text-foreground">{confirm.product.name}</span> will be
-              hidden from the storefront and can no longer be edited. You can still view it under
-              the Archived tab.
+              hidden from the storefront and can no longer be edited. You can view and unarchive
+              it under the Archived tab.
+            </>
+          ) : confirm?.type === "restore" ? (
+            <>
+              <span className="font-medium text-foreground">{confirm.product.name}</span> will
+              return to the status it had before archiving. If it was approved, it will be visible
+              on the storefront again.
             </>
           ) : (
             <>
@@ -441,8 +474,14 @@ export function SellerProductsView() {
             </>
           )
         }
-        confirmLabel={confirm?.type === "archive" ? "Archive product" : "Delete product"}
-        variant={confirm?.type === "archive" ? "default" : "destructive"}
+        confirmLabel={
+          confirm?.type === "archive"
+            ? "Archive product"
+            : confirm?.type === "restore"
+              ? "Unarchive product"
+              : "Delete product"
+        }
+        variant={confirm?.type === "delete" ? "destructive" : "default"}
         onConfirm={handleConfirmAction}
       />
     </div>
