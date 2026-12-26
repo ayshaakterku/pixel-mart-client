@@ -308,7 +308,7 @@ export default async function HomePage() {
             <SectionHeading
               eyebrow="Featured products"
               title="Hand-picked from the marketplace"
-              description="Six approved listings our curation favours right now, chosen from real ratings, sales and recency."
+              description="Six approved listings rotated every day from the catalogue's top-rated, best-selling and newest work."
               action={{ label: "View all products", href: "/explore" }}
             />
           </Reveal>
